@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#dfe5e8">
+<title>研究室株式市場</title>
+<meta name="robots" content="noindex">
+<meta name="claude:search" content="研究室の研究テーマを銘柄に見立て、仮想のポイントで株を買って応援する株式市場ゲームのモック。学生と先生（総裁）の画面を切り替え、売買、株主提案、labseminar の目標判定、配当、ポイントの申請を試せる。時間を進めるボタンと株価のグラフがある。">
+<style>
+:root{
+  --board:#fbfcfc; --wall:#dfe5e8; --frame:#aab5bb; --rule:#d5dcdf;
+  --ink:#1c2b36; --sub:#55646e; --up:#c01f2e; --down:#1a5da8; --magnet:#f5c21b; --ok:#1d6b4a;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--wall);color:var(--ink);font:16px/1.65 "Hiragino Sans","Yu Gothic",Meiryo,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,.magnet,.tabs button,.price{font-family:"Hiragino Maru Gothic ProN","BIZ UDPGothic","Hiragino Sans",sans-serif}
+h1{font-size:24px;margin:0;line-height:1.3}
+h2{font-size:20px;margin:0 0 12px;line-height:1.4}
+h3{font-size:16px;margin:24px 0 8px}
+p{margin:0 0 12px;max-width:44em}
+small,.sub{font-size:13px;color:var(--sub)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1.5px solid var(--ink);background:#fff;border-radius:6px;padding:6px 14px;min-height:40px;white-space:nowrap}
+button:hover:not(:disabled){background:#eaf0f2}
+button.main{background:var(--ink);color:#fff}
+button.main:hover:not(:disabled){background:#33495a}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.text{border:0;background:none;text-decoration:underline;padding:6px 4px}
+input[type=number],input[type=text],select{border:1.5px solid var(--frame);border-radius:6px;background:#fff;padding:6px 10px;min-height:40px;max-width:100%}
+input[type=number]{width:110px}
+input[type=range]{width:100%;accent-color:var(--ink);height:32px}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);vertical-align:-3px;margin-right:6px}
+:focus-visible{outline:3px solid #2f7fd1;outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:20px 20px 60px}
+header{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.clock{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.clock strong{font-size:20px;margin-right:8px}
+.board{background:var(--board);border:8px solid var(--frame);border-radius:10px;box-shadow:inset 0 0 0 1px #8d9aa1}
+.people{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--rule)}
+.magnet{border:1.5px solid #9eabb2;border-radius:20px;background:#eef2f3;min-height:38px;padding:4px 16px}
+.magnet[aria-pressed=true]{background:var(--magnet);border-color:#a07a00;font-weight:700}
+.magnet[aria-pressed=true]:hover{background:var(--magnet)}
+.purse{display:flex;flex-wrap:wrap;gap:4px 32px;padding:12px 20px;border-bottom:1px solid var(--rule)}
+.purse b{font-size:20px;margin-left:8px}
+.tabs{display:flex;flex-wrap:wrap;padding:0 12px;border-bottom:2px solid var(--ink)}
+.tabs button{border:0;background:none;border-radius:0;padding:10px 14px;min-height:46px}
+.tabs button[aria-current=page]{font-weight:700;box-shadow:inset 0 -5px 0 var(--magnet)}
+main{padding:20px}
+.market{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:32px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 92px 78px 74px;gap:12px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--rule);border-radius:0;background:none;padding:14px 12px;white-space:normal}
+.row[aria-pressed=true]{background:#fff3c4}
+.row .nm{font-weight:600;line-height:1.45}
+.price{font-size:24px;font-weight:700;text-align:right}
+.ch{text-align:right;font-weight:600;font-size:14px;white-space:nowrap}
+.up{color:var(--up)}.down{color:var(--down)}.flat{color:var(--sub)}
+.detail{border-left:1px solid var(--rule);padding-left:32px;min-width:0}
+.chart{position:relative;margin:8px 0 4px}
+.chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:#fff;font-size:13px;line-height:1.4;padding:4px 8px;border-radius:4px;white-space:nowrap;transform:translateX(-50%)}
+.line{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:8px 0}
+.status{padding:10px 20px;background:#fff3c4;border-bottom:1px solid var(--rule)}
+.status.err{background:#fde6e7;color:#8d1220}
+.news{list-style:none;margin:0;padding:0}
+.news li{padding:8px 0;border-bottom:1px solid var(--rule);display:grid;grid-template-columns:72px 1fr;gap:8px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--rule);vertical-align:middle}
+th{font-size:13px;color:var(--sub);font-weight:600;white-space:nowrap}
+td.n,th.n{text-align:right}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:36px}
+.two>*{min-width:0}
+.bar{height:16px;background:#e3e9eb;border-radius:4px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:var(--ink)}
+.card{display:block;padding:12px 0;border-bottom:1px solid var(--rule)}
+.card input{width:18px;height:18px;margin-right:8px;accent-color:var(--ink);vertical-align:-3px}
+.card span{display:block;margin-left:28px;font-size:14px;color:var(--sub)}
+td input[type=text]{width:100%;min-width:130px}
+details{margin:8px 0}summary{cursor:pointer;padding:6px 0}
+footer{margin-top:14px;font-size:13px;color:var(--sub)}
+@media(max-width:860px){
+  .market,.two{grid-template-columns:minmax(0,1fr)}
+  .detail{border-left:0;padding-left:0}
+  .wrap{padding:12px 8px 40px}.board{border-width:5px}main{padding:16px 12px}
+  .row{grid-template-columns:minmax(0,1fr) 78px 70px}.row svg{display:none}.row{padding:12px 6px}
+}
+.wide{width:100%}
+.team{margin:20px 0 0;padding:0 0 6px;border-bottom:2px solid var(--frame)}
+.gap{margin-top:36px}.nw{white-space:nowrap}
+.row.own{grid-template-columns:minmax(0,1fr) auto}
+button[aria-pressed=true]:not(.row):not(.magnet){background:#fff3c4;font-weight:700;box-shadow:inset 0 0 0 1.5px var(--ink)}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;margin:12px 0}dt{color:var(--sub);font-size:14px}dd{margin:0}
+.say{list-style:none;margin:0;padding:0}.say li{padding:10px 0;border-bottom:1px solid var(--rule)}
+.slide{border:2px solid var(--ink);background:#fff;padding:18px 20px;margin:8px 0 14px;aspect-ratio:16/7;max-width:460px}
+.talk{padding-bottom:16px;border-bottom:1px solid var(--rule);margin-bottom:8px}.talk h3{margin-top:12px}
+.meter{display:grid;grid-template-columns:1fr auto;gap:0 12px;font-size:14px;margin-bottom:6px}.meter .bar{grid-column:1/-1;height:10px;margin:2px 0 6px}
+.award{background:var(--magnet);padding:24px 28px;border-radius:10px;margin-bottom:28px}.award p{margin:0}.award strong{display:block;font:700 40px/1.4 "Hiragino Maru Gothic ProN","BIZ UDPGothic",sans-serif}
+.use{border-bottom:1px solid var(--rule);padding:14px 0 8px}.use select{width:100%}.usehead{display:flex;justify-content:space-between;gap:16px;align-items:baseline}.usehead h3{margin:0}.usehead b{font-size:18px;white-space:nowrap}.use p{margin:4px 0 8px}
+.tag{white-space:nowrap;display:inline-block}
+
+/* ここからスマホ版 */
+:root{--nav:62px;--tray:#c3ccd1;--sb:env(safe-area-inset-bottom,0px)}
+html{-webkit-text-size-adjust:100%;scroll-padding:120px 0 90px}
+body{background:var(--board);overflow-x:clip}
+button{min-height:44px;touch-action:manipulation}
+input[type=number],input[type=text],select{min-height:46px}
+h1{font-size:17px;text-align:center}
+h2{font-size:19px}
+main{padding:16px 16px 28px;outline:0}
+.wrap{max-width:560px;margin:0 auto;padding:0 0 calc(var(--nav) + var(--sb) + 12px);min-height:100vh;min-height:100dvh}
+.name{display:block;margin:0;background:var(--wall);padding:calc(8px + env(safe-area-inset-top,0px)) 16px 8px}
+.head{display:block;margin:0;position:sticky;top:0;z-index:5;background:var(--board);border-top:6px solid var(--frame);border-bottom:2px solid var(--ink);padding:8px 16px 10px}
+.head>div{display:flex;align-items:center;gap:8px}
+.head strong{font-size:18px;flex:1;white-space:nowrap}
+.head .go button{padding:6px 12px;font-size:15px}
+.who{margin-top:8px;justify-content:space-between}
+.who .set{display:flex;gap:8px}
+.magnet{min-height:44px;padding:4px 18px}
+.have{text-align:right;line-height:1.35;font-size:13px;color:var(--sub);white-space:nowrap}
+.have b{font-size:17px;color:var(--ink);margin-left:4px}
+.back{border:0;background:none;padding:0 8px 0 0;margin:-6px 0 8px;font-weight:600;color:var(--down)}
+.market,.two{display:block}
+.two>*+*{margin-top:32px}
+.market>*+*{margin-top:0}
+.detail{border:0;padding:0}
+main[data-view=list] .split>:nth-child(2),main[data-view=item] .split>:nth-child(1){display:none}
+main[data-view=item] .split>:nth-child(2){margin-top:0}
+.row{grid-template:"n s p" auto "n s c" auto/minmax(0,1fr) 60px 72px;gap:0 10px;padding:12px 0;min-height:64px}
+.row .nm{grid-area:n;font-size:15px}.row svg{display:block;grid-area:s;width:60px;height:auto}
+.row .price{grid-area:p;font-size:20px;line-height:1.3}.row .ch{grid-area:c;font-size:13px}
+.row[aria-pressed=true]{background:none}.row:active{background:#fff3c4}
+.row.own{grid-template:none;grid-template-columns:minmax(0,1fr) auto}.row.own .nm,.row.own .ch{grid-area:auto}
+.line button{flex:1 1 auto}.line button.text{flex:0 0 auto}
+dl{grid-template-columns:1fr;gap:0}dd{margin-bottom:8px}
+.news li{grid-template-columns:48px 1fr}
+.slide{aspect-ratio:auto;max-width:none;padding:16px}
+.award{padding:20px;margin-bottom:24px}.award strong{font-size:32px}
+td,th{padding:10px 8px 10px 0}
+td:nth-child(2),h2,h3,p,li,dd,.nm,.meter span{overflow-wrap:anywhere}
+/* 登録の表は、1人ずつ縦に並べる */
+.scroll tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--rule)}
+.scroll tr:first-child{display:none}.scroll td{border:0;padding:0}.scroll td:nth-child(3),.scroll td:nth-child(4){grid-column:1/-1}.scroll td:empty{display:none}
+td input[type=text]{min-width:0}
+.menu{list-style:none;margin:0 0 24px;padding:0;border-top:1px solid var(--rule)}
+.menu button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--rule);border-radius:0;background:none;padding:14px 0;font-weight:600;white-space:normal}
+.menu small{display:block;font-weight:400}
+/* ホワイトボードのペン置きに見立てた、下のタブ */
+.tray{position:fixed;z-index:6;left:0;right:0;bottom:0;background:var(--tray);border-top:4px solid var(--frame);padding-bottom:var(--sb)}
+.tray div{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);max-width:560px;margin:0 auto;height:var(--nav);padding:5px 4px;gap:3px}
+.tray button{border:0;background:none;border-radius:12px;padding:0;min-height:0;font-size:11.5px;line-height:1.2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.tray button[aria-current=page]{background:var(--magnet);font-weight:700}
+.tray svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.toast{position:fixed;z-index:9;left:12px;right:12px;bottom:calc(var(--nav) + var(--sb) + 14px);max-width:536px;margin:0 auto;border:1.5px solid #a07a00;border-radius:10px;padding:12px 16px;line-height:1.5}
+.toast.err{border-color:#8d1220}
+.veil{position:fixed;z-index:7;inset:0;background:rgba(28,43,54,.45)}
+.sheet{position:fixed;z-index:8;left:0;right:0;bottom:0;max-width:560px;max-height:88vh;overflow:auto;margin:0 auto;background:var(--board);border-top:6px solid var(--frame);border-radius:14px 14px 0 0;padding:18px 16px calc(18px + var(--sb))}
+.sheet>button{display:block;width:100%;margin-top:10px}
+@media(hover:none){button:hover:not(:disabled){background:#fff}button.main:hover:not(:disabled){background:var(--ink)}.magnet:hover:not(:disabled){background:#eef2f3}.magnet[aria-pressed=true]:hover:not(:disabled),.tray button[aria-current=page]:hover:not(:disabled){background:var(--magnet)}button[aria-pressed=true]:not(.row):not(.magnet):hover:not(:disabled){background:#fff3c4}.row:hover:not(:disabled),.back:hover:not(:disabled),.menu button:hover:not(:disabled),button.text:hover:not(:disabled),.tray button:not([aria-current]):hover:not(:disabled){background:none}.row:active:not(:disabled){background:#fff3c4}}
+@media(max-width:345px){.row{grid-template-columns:minmax(0,1fr) 0 68px}.row svg{display:none}.head .go button{padding:6px 8px;font-size:14px}.have{font-size:12px}.magnet{padding:4px 12px}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script id="core">
+/* ===== 市場のルール（画面から独立） ===== */
+const R={start:10000,daily:1000,dailyCap:3000,base:1000,slope:20,own:5,div:100,both:1.5,team:2,
+  season:364,stimMax:5000};
+const TEAMS=['Aegis','Share'];
+const SAMPLE={gov:'先生',people:[
+  ['三上','Aegis','要求分析によるPreControllerSynthesisの効率化','MTSA の個別講習（30分）'],
+  ['河野','Aegis','段階的制御器合成の解なし原因特定','研究の話を30分じっくり聞ける'],
+  ['上野','Aegis','要求文書の曖昧さ検出','文章の読みにくい所を1ページ分チェック'],
+  ['江口','Aegis','自己適応システムの実行時検証','自作の可視化ツールを先に使える'],
+  ['大森','Share','テスト自動生成の高速化','テストコードの相談に乗る（30分）'],
+  ['加納','Share','手書き図からの設計図復元','好きな絵をきれいな図に直す'],
+  ['木村','Share','音声対話ロボットの間の取り方','手作りクッキー'],
+  ['久保','Share','オープンソース開発者の離脱予測','GitHub の使い方講習（30分）']]};
+const GOALS=['評価実験を1つ回して、結果をグラフにする','関連研究を3本読み、違いを表にまとめる','提案手法の擬似コードを書き上げる','失敗した例を3つ集めて原因を分類する','小さな例題で最後まで動かす','評価に使うデータを決める','論文の導入を1ページ書く','処理時間を測り、一番遅い所を特定する'];
+const WHYS=['自分の研究にも使えそうだと思った','前回の発表の図が分かりやすかった','まだ誰もやっていない所が面白い','次の実験の結果が気になる','違う分野なので話を聞いてみたい','困っている人が多い問題だと思う','質問への答えを聞いて続きが知りたくなった'];
+const IDEAS=['入力の数を10倍にした場合も試してみたら？','あえて失敗する例も見せてみたら？','一番単純な方法とも比べてみたら？','別の分野のデータでも試してみたら？'];
+const NOTES=['2枚目の図に単位があると読みやすいです','最初に例を1つ見せてほしいです','結果の表が分かりやすいです'];
+
+const DAY=864e5;
+const dateOf=(s,d=s.day)=>new Date(Date.parse(s.start+'T00:00:00Z')+d*DAY);
+const dow=(s,d)=>dateOf(s,d).getUTCDay();
+const fmt=(s,d)=>{const t=dateOf(s,d);return `${t.getUTCMonth()+1}/${t.getUTCDate()}`};
+const ym=s=>dateOf(s).toISOString().slice(0,7);
+const num=n=>Math.round(n).toLocaleString('ja-JP');
+function rnd(s){s.seed=(s.seed+0x6D2B79F5)|0;let t=Math.imul(s.seed^s.seed>>>15,1|s.seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+const pick=(s,a)=>a[Math.floor(rnd(s)*a.length)];
+const students=s=>s.members.filter(m=>!m.gov);
+const find=(s,id)=>s.members.find(m=>m.id===id);
+const fail=m=>{throw new Error(m)};
+const whole=(n,lo,hi,msg)=>{if(!Number.isInteger(n)||n<lo||n>hi)fail(msg);return n};
+const need=(t,msg)=>{t=String(t||'').trim();if(!t)fail(msg);return t};
+const news=(s,t)=>{s.news.unshift({d:s.day,t});s.news.length=Math.min(s.news.length,60)};
+const camp=s=>s.day===s.end;
+
+/* 株価：その研究に今入っているptの合計 V だけで決まる。株価 = √(1000² + 40V)
+   v は市場で売買された株数の合計。V = 1000v + 10v² */
+const priceAt=v=>R.base+R.slope*v;
+const inside=v=>R.base*v+R.slope/2*v*v;
+const sharesFor=V=>(Math.sqrt(R.base**2+2*R.slope*V)-R.base)/R.slope;
+const price=t=>priceAt(t.theme.v);
+const quoteBuy=(t,pt)=>sharesFor(inside(t.theme.v)+pt)-t.theme.v;
+const quoteSell=(t,n)=>Math.floor(inside(t.theme.v)-inside(Math.max(0,t.theme.v-n))+1e-6);
+function mark(s,t){const a=t.theme.prices,p=Math.round(price(t));if(a.at(-1).d===s.day)a.at(-1).p=p;else a.push({d:s.day,p})}
+
+function addMember(s,name,team,theme,perk,gov=false){
+  const m={id:'m'+(++s.uid),name,gov};
+  if(!gov)Object.assign(m,{team,pt:R.start,hold:{},track:{},theme:{name:theme,perk:perk||'研究の話を30分じっくり聞ける',v:0,goal:null,next:'',memo:'',
+    prices:[{d:s.day,p:R.base}],q:.3+rnd(s)}});
+  s.members.push(m);return m;
+}
+function newState(cfg,start,seed=11){
+  const s={v:2,start,day:0,end:R.season,season:1,seed,uid:0,auto:true,members:[],sessions:[],turn:0,judge:{},results:[],
+    props:[],perks:[],comments:[],reqs:[],boost:null,stim:null,ack:{},news:[]};
+  cfg.people.forEach(p=>addMember(s,...p));addMember(s,cfg.gov,null,null,null,true);
+  fillSessions(s);return s;
+}
+const SEM=1,MEET=5; // labseminar は月曜、定例会は金曜
+/* labseminar で2人ずつ順番に発表する。チームが交互になるように並べる */
+function order(s){
+  const g=TEAMS.map(t=>students(s).filter(m=>m.team===t)),st=[];
+  for(let i=0;i<Math.max(...g.map(x=>x.length));i++)g.forEach(x=>x[i]&&st.push(x[i]));
+  return st;
+}
+function fillSessions(s){
+  s.sessions=s.sessions.filter(x=>x.d>=s.day);
+  const st=order(s);
+  let d=s.sessions.length?s.sessions.at(-1).d+1:s.day;
+  while(s.sessions.length<5){
+    while(dow(s,d)!==SEM)d++;
+    const who=[];for(let i=0;i<Math.min(2,st.length);i++)who.push(st[s.turn++%st.length].id);
+    s.sessions.push({d,who});d++;
+  }
+}
+const today=s=>s.sessions.find(x=>x.d===s.day)?.who||[];
+const nextTalk=(s,id)=>s.sessions.find(x=>x.who.includes(id));
+const canPreview=(s,id)=>{const x=nextTalk(s,id);return !!x&&x.d-s.day<=1};
+const student=(s,id,msg)=>{const m=find(s,id);if(!m||m.gov)fail(msg);return m};
+const holder=(s,mid,tid)=>{const m=student(s,mid,'総裁は株を持てません');if(!m.hold[tid])fail('この研究の株を持つと使えます');return m};
+
+function buy(s,mid,tid,pt,why){
+  const m=student(s,mid,'総裁は株を売買できません'),t=find(s,tid);
+  if(camp(s))fail('合宿中は売買できません');
+  if(mid===tid)fail('自分の研究の株は買い増せません');
+  whole(pt,100,1e9,'100pt以上の整数で入力してください');
+  if(pt>m.pt)fail(`ptが足りません。手持ちは${num(m.pt)}ptです`);
+  why=need(why,'なぜ買うかを1行書いてください。研究者本人に届きます');
+  const n=quoteBuy(t,pt),h=m.hold[tid]??={n:0,cost:0,since:s.day,why};
+  m.pt-=pt;h.n+=n;h.cost+=pt;h.why=why;h.d=s.day;t.theme.v+=n;mark(s,t);return n;
+}
+/* 株数は0.1株単位で指定する。端数の都合で、表示上の全株数を指定したら残りもすべて売る */
+const maxSell=h=>Math.max(.1,Math.round(h.n*10)/10);
+function sellable(h,n){
+  if(!(n>0))fail('売る株数を、0より大きい数で入力してください');
+  if(n>Math.max(h.n,maxSell(h))+1e-9)fail('持っている株数を超えています');
+  return n>h.n-.05-1e-9?h.n:n;
+}
+function sell(s,mid,tid,want){
+  const m=student(s,mid,'総裁は株を売買できません'),t=find(s,tid),h=m.hold[tid];
+  if(camp(s))fail('合宿中は売買できません');
+  if(!h)fail('この研究の株を持っていません');
+  const n=sellable(h,want),all=n===h.n,got=quoteSell(t,n);
+  m.pt+=got;t.theme.v=Math.max(0,t.theme.v-n);
+  if(all)delete m.hold[tid];else{h.cost*=1-n/h.n;h.n-=n}
+  if(t.theme.v<1e-9)t.theme.v=0;mark(s,t);return got;
+}
+function judge(s,mid,tid,yes){
+  student(s,mid,'判定は学生だけが行います');
+  if(!today(s).includes(tid)||!find(s,tid).theme.goal)fail('今日判定する目標ではありません');
+  if(mid===tid)fail('自分の目標は判定できません');
+  (s.judge[tid]??={})[mid]=yes;
+}
+function declare(s,mid,goal){
+  if(!today(s).includes(mid))fail('目標を宣言できるのは、発表の日だけです');
+  find(s,mid).theme.next=need(goal,'次回までの目標を1行で書いてください');
+}
+const bothTeams=(s,m)=>new Set([m.team,...Object.keys(m.hold).map(i=>find(s,i).team)]).size>1;
+const boosted=(s,team)=>s.boost?.ym===ym(s)&&s.boost.team===team;
+function dividend(s,t){
+  const rate=R.div*(boosted(s,t.team)?R.team:1);
+  for(const m of students(s)){const n=(m.hold[t.id]?.n||0)+(m.id===t.id?R.own:0);if(n)m.pt+=Math.floor(n*rate*(bothTeams(s,m)?R.both:1)+1e-6)}
+  return rate;
+}
+function propose(s,mid,tid,text){
+  holder(s,mid,tid);if(s.props.some(p=>p.m===mid&&p.t===tid&&(p.st==='wait'||p.st==='yes')))fail('前の提案の結果が出るまで、次の提案はできません');
+  s.props.push({id:++s.uid,m:mid,t:tid,text:need(text,'提案の内容を書いてください'),d:s.day,st:'wait'});
+}
+function answer(s,id,yes){const p=s.props.find(x=>x.id===id&&x.st==='wait');if(p)p.st=yes?'yes':'no'}
+function usePerk(s,mid,tid){
+  holder(s,mid,tid);if(s.perks.some(p=>p.m===mid&&p.t===tid&&p.st==='wait'))fail('すでに申し込んでいます');
+  s.perks.push({id:++s.uid,m:mid,t:tid,text:find(s,tid).theme.perk,d:s.day,st:'wait'});
+}
+function comment(s,mid,tid,text){
+  holder(s,mid,tid);if(!canPreview(s,tid))fail('資料が見られるのは、発表の前日と当日です');
+  s.comments.push({m:mid,t:tid,text:need(text,'コメントを書いてください'),d:s.day});
+}
+/* ptを使う申請。申請時にptを引き、断られたら全額戻す。ptは相手には渡らない */
+const USES={slide:{name:'先生に labseminar のスライドを作ってもらう',cost:500000,by:'gov'},swap:{name:'labseminar の順番を変更する',cost:10000,by:'to'},
+  snack:{name:'お菓子・ジュース',cost:3000,by:'gov'},collab:{name:'投資している研究の論文の共著に申請する',cost:100000,by:'to'}};
+function swapOk(s,a,b,from,to){
+  const x=s.sessions.find(z=>z.d===a),y=s.sessions.find(z=>z.d===b);
+  return !!x&&!!y&&a!==b&&a>s.day&&b>s.day&&x.who.includes(from)&&y.who.includes(to)&&!x.who.includes(to)&&!y.who.includes(from);
+}
+function apply(s,mid,kind,x={}){
+  const m=student(s,mid,'申請は学生だけができます'),u=USES[kind];
+  if(s.reqs.some(q=>q.m===mid&&q.kind===kind&&q.st==='wait'))fail('同じ申請の返事を待っているところです');
+  if(kind==='swap'&&!swapOk(s,x.a,x.b,mid,x.to))fail('この2つの発表は入れ替えられません');
+  if(kind==='collab'&&!m.hold[x.to])fail('投資している研究の中から選んでください');
+  if(m.pt<u.cost)fail(`ptが足りません。あと${num(u.cost-m.pt)}pt必要です`);
+  m.pt-=u.cost;s.reqs.push({id:++s.uid,m:mid,kind,cost:u.cost,d:s.day,st:'wait',...x});
+}
+function closeReq(s,q,st){q.st=st;if(st!=='yes')find(s,q.m).pt+=q.cost}
+function settle(s,id,by,ok){
+  const q=s.reqs.find(z=>z.id===id&&z.st==='wait');if(!q)return;const b=find(s,by);
+  if(by===q.m&&!ok)return closeReq(s,q,'back');
+  if(USES[q.kind].by==='gov'?!b.gov:by!==q.to)fail('この申請には返事できません');
+  if(ok&&q.kind==='swap'){
+    if(!swapOk(s,q.a,q.b,q.m,q.to))return closeReq(s,q,'late');
+    const x=s.sessions.find(z=>z.d===q.a),y=s.sessions.find(z=>z.d===q.b);x.who[x.who.indexOf(q.m)]=q.to;y.who[y.who.indexOf(q.to)]=q.m;
+    news(s,`${find(s,q.m).name}さんと${b.name}さんが labseminar の順番を変更`);
+  }
+  if(ok&&q.kind==='slide')news(s,`先生が、${find(s,q.m).name}さんの labseminar のスライドを作ることに`);
+  closeReq(s,q,ok?'yes':'no');
+}
+function setBoost(s,team){s.boost=team?{team,ym:ym(s)}:null;news(s,team?`総裁「今月は ${team} の銘柄の配当を2倍にする」`:'総裁「今月の配当は、両チームとも通常どおりとする」')}
+function stimulus(s,pt,why){
+  if(s.stim===ym(s))fail('景気対策は月1回までです');whole(pt,1,R.stimMax,`1〜${num(R.stimMax)}ptで入力してください`);
+  s.stim=ym(s);students(s).forEach(m=>m.pt+=pt);news(s,`景気対策として全員に${num(pt)}ptを配布${why.trim()?`。「${why.trim()}」`:''}`);
+}
+/* 時間を進めるとき、操作中の人以外の動きを作る（見本用の作り物） */
+function autoAct(s,me){
+  const st=students(s),now=today(s),byGov=find(s,me)?.gov;
+  if(byGov)me=st[0].id; // 先生の画面から進めても、画面に出る学生は勝手に動かさない
+  for(const m of st){
+    for(const t of now)if(t!==m.id&&m.id!==me&&find(s,t).theme.goal&&!(m.id in (s.judge[t]||{}))&&rnd(s)<.85)judge(s,m.id,t,rnd(s)<.45+find(s,t).theme.q*.3);
+    for(const p of s.props)if(p.t===m.id&&p.st==='wait'&&m.id!==me&&s.day>p.d&&rnd(s)<.4)answer(s,p.id,rnd(s)<.65);
+    for(const q of s.reqs)if(q.to===m.id&&q.st==='wait'&&m.id!==me&&s.day>q.d&&rnd(s)<.5)settle(s,q.id,m.id,rnd(s)<.7);
+    for(const p of s.perks)if(p.t===m.id&&p.st==='wait'&&m.id!==me&&s.day>p.d&&rnd(s)<.3)p.st='done';
+    if(m.id===me)continue;
+    if(m.pt>=2500&&rnd(s)<.3){
+      const full=Object.keys(m.hold).length>=3+m.id.charCodeAt(m.id.length-1)%2; // 1人3〜4銘柄まで
+      const c=st.filter(t=>t.id!==m.id&&(!full||m.hold[t.id])&&!(s.skip?.[0]===m.id&&s.skip[1]===t.id)).map(t=>({t,w:t.theme.q**2*(t.team===m.team?1.6:1)*(now.includes(t.id)?3:1)*(m.hold[t.id]?1.5:1)}));
+      let x=rnd(s)*c.reduce((a,b)=>a+b.w,0);const hit=c.find(z=>(x-=z.w)<=0);
+      if(hit)buy(s,m.id,hit.t.id,Math.floor(m.pt*(.5+rnd(s)*.4)/100)*100,pick(s,WHYS));
+    }
+    const own=Object.keys(m.hold);if(!own.length)continue;
+    if(rnd(s)<.02){const k=pick(s,own);sell(s,m.id,k,m.hold[k].n*(rnd(s)<.4?1:.5))}
+    const k=Object.keys(m.hold);if(!k.length)continue;
+    const t=pick(s,k);
+    if(rnd(s)<.03)try{propose(s,m.id,t,pick(s,IDEAS))}catch{}
+    if(rnd(s)<.02)try{usePerk(s,m.id,t)}catch{}
+    if(canPreview(s,t)&&rnd(s)<.5)comment(s,m.id,t,pick(s,NOTES));
+  }
+  if(!byGov&&dateOf(s).getUTCDate()===1){if(rnd(s)<.4)setBoost(s,pick(s,TEAMS));if([6,10].includes(dateOf(s).getUTCMonth()+1)&&s.stim!==ym(s))stimulus(s,2000,'学会の締切、お疲れさま')}
+}
+function closeDay(s,me=null){
+  if(camp(s))fail('合宿です。次のシーズンを始めると、時間を進められます');
+  if(s.auto)autoAct(s,me);
+  for(const id of today(s)){
+    const t=find(s,id),th=t.theme;
+    if(th.goal){
+      const v=Object.values(s.judge[id]||{}),yes=v.filter(Boolean).length,ok=yes>v.length/2,rate=ok?dividend(s,t):0;
+      s.results.unshift({d:s.day,t:id,goal:th.goal,yes,n:v.length,ok,rate});
+      if(ok)news(s,`「${th.name}」が目標を達成。1株${rate}ptの配当`);
+    }
+    th.goal=th.next||(s.auto?pick(s,GOALS):null);th.next='';th.memo='';
+    s.props.forEach(p=>{if(p.t===id&&p.st==='yes')p.st='done'});
+  }
+  s.results.length=Math.min(s.results.length,200);s.judge={};
+  for(const m of students(s))for(const t of Object.keys(m.hold))m.track[t]=(m.track[t]||0)+1;
+  s.day++;
+  for(const m of students(s)){if(m.pt<R.dailyCap)m.pt=Math.min(R.dailyCap,m.pt+R.daily);mark(s,m)}
+  fillSessions(s);
+  for(const q of s.reqs)if(q.st==='wait'&&q.kind==='swap'&&!swapOk(s,q.a,q.b,q.m,q.to))closeReq(s,q,'late');
+}
+const follow=m=>({n:Object.keys(m.track).length,days:Object.values(m.track).reduce((a,b)=>a+b,0)});
+const winners=s=>{const a=students(s).map(m=>({m,...follow(m)})),hi=Math.max(...a.map(x=>x.days));return hi?a.filter(x=>x.days===hi):[]};
+const topHolder=(s,tid)=>students(s).filter(m=>m.hold[tid]).sort((a,b)=>b.hold[tid].n-a.hold[tid].n)[0]||null;
+function consent(s,mid,tid,ok){
+  const top=topHolder(s,tid);if(!camp(s)||!top)fail('大株主は合宿の日に決まります');
+  const a=s.ack[tid]??={};if(mid===tid)a.owner=ok;else if(mid===top.id)a.holder=ok;else fail('研究者と大株主だけが答えられます');
+}
+function nextSeason(s){if(!camp(s))fail('合宿の日に始められます');s.season++;s.end=s.day+R.season+1;s.ack={};students(s).forEach(m=>m.track={});news(s,`シーズン${s.season}が開幕`)}
+/* 市場全体の集計。個人の持ち株は含めない */
+function overview(s){
+  let all=0,cross=0;for(const m of students(s))for(const [t,h] of Object.entries(m.hold)){all+=h.cost;if(find(s,t).team!==m.team)cross+=h.cost}
+  return{cross:all?cross/all:0,stocks:students(s).map(t=>({t,pt:inside(t.theme.v)}))};
+}
+function removeMember(s,id){
+  if(students(s).length<=2)fail('学生は2人以上必要です');
+  const t=find(s,id),V=inside(t.theme.v),v=t.theme.v;
+  for(const m of students(s))if(m.hold[id]){m.pt+=Math.floor(V*m.hold[id].n/v+1e-6);delete m.hold[id]}
+  for(const k of Object.keys(t.hold)){const x=find(s,k);x.theme.v=Math.max(0,x.theme.v-t.hold[k].n);mark(s,x)}
+  for(const q of s.reqs)if(q.st==='wait'&&q.to===id)closeReq(s,q,'late');
+  s.reqs=s.reqs.filter(q=>q.m!==id&&q.to!==id);
+  s.members=s.members.filter(m=>m.id!==id);students(s).forEach(m=>delete m.track[id]);
+  for(const k of ['props','perks','comments'])s[k]=s[k].filter(x=>x.m!==id&&x.t!==id);
+  s.results=s.results.filter(x=>x.t!==id);s.judge={};s.ack={};
+  resetSessions(s);
+}
+function resetSessions(s){
+  for(const q of s.reqs)if(q.st==='wait'&&q.kind==='swap')closeReq(s,q,'late');
+  s.sessions=[];s.turn=0;fillSessions(s)}
+</script>
+
+<script>
+/* ===== 画面 ===== */
+const KEY='kenkyu-kabu-sp',app=document.getElementById('app');
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isoToday=()=>{const t=new Date();return new Date(Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())).toISOString().slice(0,10)};
+/* 見本：4月1日に始まったシーズンを、今日まで進めた状態（早すぎ・遅すぎる時期は調整）。
+   デモで使いやすいように、2番目の人が必ず次の labseminar で発表する順番にし、
+   最初の人はまだ2番目の人の株を持っていない状態にする。
+   2番目の人は最初の人の株主で、提案を送って返事を待っている状態にする */
+function sample(cfg=SAMPLE){
+  const now=isoToday(),y=Number(now.slice(0,4))-(now.slice(5)<'04-01'?1:0),start=y+'-04-01',s=newState(cfg,start);
+  const n=Math.max(90,Math.min(330,Math.round((Date.parse(now)-Date.parse(start))/DAY)));
+  let c=0;for(let d=0;d<=n;d++)if(dow(s,d)===SEM)c++;
+  const o=order(s),p=o.indexOf(students(s)[1]),k=o.length;
+  s.sessions=[];s.turn=((p-p%2-2*c)%k+k)%k;fillSessions(s);
+  s.skip=students(s).slice(0,2).map(m=>m.id);for(let i=0;i<n;i++)closeDay(s);delete s.skip;
+  const [a,b]=students(s);if(!b.hold[a.id])buy(s,b.id,a.id,100,WHYS[0]);
+  s.props=s.props.filter(q=>!(q.m===b.id&&q.t===a.id&&(q.st==='wait'||q.st==='yes')));propose(s,b.id,a.id,IDEAS[2]);return s;
+}
+const people=()=>({gov:S.members.find(m=>m.gov).name,people:students(S).map(m=>[m.name,m.team,m.theme.name,m.theme.perk])});
+let S,ui,undo=null;
+function fresh(s){S=s;const a=students(S);ui={me:a[0].id,sel:a[1].id,tab:'market',msg:null,err:false,confirm:null}}
+try{const x=JSON.parse(localStorage.getItem(KEY));if(x?.S?.v===2){S=x.S;S.reqs??=[];S.news=S.news.filter(n=>!n.t.startsWith('本棚に'));ui={...x.ui,msg:null,confirm:null}}}catch{}
+if(ui){ui.open=false;ui.sheet=false}
+/* 見本の人を入れ替える前に保存した、手を加えていないデータは、新しい見本に替える */
+const OLD={gov:SAMPLE.gov,people:[['青木','Aegis','離散制御器合成の計算空間削減','MTSA の個別講習（30分）'],['石田','Aegis','ドローン群の安全な経路計画','ドローンの操縦体験'],...SAMPLE.people.slice(2)]};
+if(!S||JSON.stringify(people())===JSON.stringify(OLD))fresh(sample());
+else if(S.sessions.some(x=>dow(S,x.d)!==SEM)){S.judge={};resetSessions(S)} // 曜日を変える前に保存したデータ
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({S,ui}))}catch{}};
+const say=(t,err=false)=>{ui.msg=t;ui.err=err};
+const W='日月火水木金土',day=d=>`${fmt(S,d)}（${W[dow(S,d)]}）`,nm=id=>esc(find(S,id)?.name||'')+'さん',th=id=>esc(find(S,id).theme.name);
+const kabu=n=>n<.05?'0.1株未満':(Math.round(n*10)/10).toLocaleString('ja-JP',{minimumFractionDigits:1})+'株';
+const opts=(a,sel)=>a.map(([v,t])=>`<option value="${esc(v)}"${String(v)===String(sel)?' selected':''}>${esc(t)}</option>`).join('');
+const onlyStudent=t=>`<h2>${t}</h2><p>総裁は株を持たず、個々の研究には関わりません。学生に切り替えると使えます。</p>`;
+function month(t){const a=t.theme.prices,p=price(t),o=(a.findLast(x=>x.d<=S.day-30)||a[0]).p,r=p/o-1;return Math.abs(r)<.0005?'<span class="flat">横ばい</span>':r>0?`<span class="up">▲ ${(r*100).toFixed(1)}%</span>`:`<span class="down">▼ ${(-r*100).toFixed(1)}%</span>`}
+function spark(t){const a=t.theme.prices.slice(-60).map(x=>x.p),lo=Math.min(...a),hi=Math.max(...a),y=v=>hi===lo?14:25-(v-lo)/(hi-lo)*22;
+  return `<svg viewBox="0 0 92 28" width="92" height="28" aria-hidden="true"><polyline fill="none" stroke="#1c2b36" stroke-width="2" stroke-linejoin="round" points="${a.map((v,i)=>`${a.length<2?0:(i/(a.length-1)*90+1).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}"/></svg>`}
+const C={w:350,h:200,l:46,r:12,t:26,b:26};
+function scale(t){const a=t.theme.prices.slice(-366),v=a.map(x=>x.p);let lo=Math.min(...v),hi=Math.max(...v);
+  const step=[20,50,100,200,500,1000,2000,5000,1e4,5e4,1e5].find(z=>(hi-lo)/z<=4)||1e6;lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;if(lo===hi){lo-=step;hi+=step}
+  return{a,lo,hi,step,x:i=>C.l+(a.length<2?0:i/(a.length-1))*(C.w-C.l-C.r),y:p=>C.h-C.b-(p-lo)/(hi-lo)*(C.h-C.t-C.b)}}
+function chart(t){const z=scale(t),last=z.a.length-1;let g='';for(let p=z.lo;p<=z.hi;p+=z.step)g+=`<line x1="${C.l}" x2="${C.w-C.r}" y1="${z.y(p)}" y2="${z.y(p)}" stroke="#d5dcdf"/><text x="${C.l-8}" y="${z.y(p)+4}" text-anchor="end">${num(p)}</text>`;
+  return `<div class="chart" id="chart"><svg viewBox="0 0 ${C.w} ${C.h}" role="img" aria-label="「${esc(t.theme.name)}」の株価の推移。現在${num(price(t))}pt" font-size="12" fill="#55646e">${g}
+  <text x="${C.l}" y="${C.h-6}">${fmt(S,z.a[0].d)}</text><text x="${C.w-C.r}" y="${C.h-6}" text-anchor="end">${fmt(S,z.a[last].d)}</text>
+  <polyline fill="none" stroke="#1c2b36" stroke-width="2" stroke-linejoin="round" points="${z.a.map((q,i)=>`${z.x(i).toFixed(1)},${z.y(q.p).toFixed(1)}`).join(' ')}"/>
+  <line id="cross" y1="${C.t}" y2="${C.h-C.b}" stroke="#55646e" visibility="hidden"/><circle id="dot" r="5" fill="#1c2b36" stroke="#fbfcfc" stroke-width="2" cx="${z.x(last)}" cy="${z.y(z.a[last].p)}"/></svg><div class="tip" id="tip" hidden></div></div>`}
+
+function market(me){
+  const t=find(S,ui.sel),h=me.hold?.[t.id],now=today(S),talk=nextTalk(S,t.id);
+  const ev=camp(S)?'今日は合宿です。売買は終了しました。':now.length?`今日は labseminar です。決算発表は${now.map(nm).join('と')}。`:`${dow(S)===MEET?'今日は定例会です。':''}次の labseminar は${day(S.sessions[0].d)}。決算発表は${S.sessions[0].who.map(nm).join('と')}です。`;
+  const trade=me.gov?'<p>総裁は株を売買できません。</p>':me.id===t.id?`<p>自分の研究です。最初から${R.own}株を持っていて、買い増しや売却はできません。</p>`:camp(S)?'<p>合宿中は売買できません。</p>':`
+  <h3>応援して買う</h3><label for="why">なぜ買うか（${nm(t.id)}本人に届きます）</label><input type="text" id="why" class="wide" maxlength="80" placeholder="前回の発表の図が分かりやすかった">
+  <div class="line"><label for="bpt">使うpt</label><input type="number" id="bpt" min="100" step="100" value="${Math.max(100,Math.min(1000,me.pt))}"><button class="main" id="b-buy" data-a="buy">買う</button><span class="sub" id="quote"></span></div>
+  ${h?`<h3>売る</h3><p class="sub">${kabu(h.n)}を持っています。売っても、研究者には通知されません。</p><div class="line"><label for="sn">売る株数</label><input type="number" id="sn" min="0.1" max="${maxSell(h)}" step="0.1" value="${Math.min(1,maxSell(h))}"><button id="b-sell" data-a="sell">売る</button><button class="text" id="b-fill" data-fill="${maxSell(h)}">全部の株数を入れる</button></div><p class="sub" id="squote" aria-live="polite"></p>`:''}`;
+  return `<div class="market"><section><p>${ev}</p>${S.boost?.ym===ym(S)?`<p><b>今月は ${S.boost.team} の配当が2倍です。</b></p>`:''}
+  ${TEAMS.map(g=>{const a=students(S).filter(m=>m.team===g);return a.length?`<h2 class="team">${g}</h2>${a.map(m=>`<button class="row" id="r-${m.id}" data-a="sel" data-v="${m.id}" aria-pressed="${m.id===t.id}"><span class="nm">${esc(m.theme.name)}${m.id===me.id?' <small class="tag">自分の研究</small>':me.hold?.[m.id]?' <small>株主</small>':''}</span>${spark(m)}<span class="price">${num(price(m))}</span><span class="ch">${month(m)}</span></button>`).join('')}`:''}).join('')}
+  <p class="sub" style="margin-top:8px">株価は研究の良し悪しではなく、みんなの関心の大きさです。％は1か月前との比較です。</p>
+  <h3>ニュース</h3><ul class="news">${S.news.slice(0,6).map(n=>`<li><span class="sub">${fmt(S,n.d)}</span><span>${esc(n.t)}</span></li>`).join('')||'<li><span></span><span>まだニュースはありません。時間を進めると届きます。</span></li>'}</ul></section>
+  <section class="detail"><h2>${esc(t.theme.name)}</h2>${chart(t)}
+  <dl><dt>次回までの目標</dt><dd>${t.theme.goal?esc(t.theme.goal):'次の発表で宣言します'}</dd><dt>株主優待</dt><dd>${esc(t.theme.perk)}</dd><dt>次の発表</dt><dd>${talk?day(talk.d):'未定'}</dd></dl>${trade}</section></div>`;
+}
+function seminar(me){
+  const now=today(S),res=S.results.slice(0,8);
+  const block=id=>{const t=find(S,id),x=t.theme,mine=id===me.id,v=S.judge[id]||{};
+    return `<section class="talk"><h3>${nm(id)}「${esc(x.name)}」</h3>${x.goal?`<p>前回の目標<br><b>${esc(x.goal)}</b></p>${me.gov?'<p class="sub">達成の判定は学生だけが行います。</p>':mine?'<p class="sub">自分の目標は判定できません。</p>':`<div class="line"><button id="jy${id}" data-a="yes" data-v="${id}" aria-pressed="${v[me.id]===true}">達成した</button><button id="jn${id}" data-a="no" data-v="${id}" aria-pressed="${v[me.id]===false}">次回に持ち越し</button></div>`}<p class="sub">${Object.keys(v).length}人が判定済み。過半数が「達成した」なら、株主に配当が出ます。</p>`:'<p>今回が最初の発表なので、判定する目標はありません。</p>'}
+    ${mine?`<label for="goal">次回までの目標（1行）</label><input type="text" id="goal" class="wide" maxlength="60" value="${esc(x.next)}" placeholder="評価実験を1つ回して、結果をグラフにする"><div class="line"><button class="main" id="b-goal" data-a="goal">目標を宣言する</button></div>`:x.next?`<p>次回の目標<br><b>${esc(x.next)}</b></p>`:''}</section>`};
+  return `<div class="two"><section><h2>${now.length?'今日の決算発表':'次の決算発表'}</h2>${now.length?now.map(block).join('')+'<p class="sub">1日進めると、判定が締め切られて配当が出ます。</p>':`<p>labseminar は毎週月曜、定例会は毎週金曜です。labseminar の日になると、ここで目標の判定と宣言ができます。</p>${camp(S)?'':'<button class="main" id="b-talk" data-a="go" data-v="talk">発表の日まで進める</button>'}<table style="margin-top:16px">${S.sessions.map(x=>`<tr><td>${day(x.d)}</td><td>${x.who.map(nm).join('、')}</td></tr>`).join('')}</table>`}</section>
+  <section><h2>これまでの決算</h2>${res.length?`<table>${res.map(r=>`<tr><td>${fmt(S,r.d)}</td><td>${th(r.t)}<br><small>${esc(r.goal)}</small></td><td class="nw">${r.ok?`達成<br><small>1株${r.rate}pt</small>`:'次回に持ち越し'}</td></tr>`).join('')}</table>`:'<p>まだ決算はありません。</p>'}</section></div>`;
+}
+const PS={wait:'返事待ち',yes:'採用。次のゼミで結果を報告',no:'今回は見送り',done:'ゼミで結果を報告済み'};
+function rights(me){
+  if(me.gov)return onlyStudent('持ち株と権利');
+  const ids=Object.keys(me.hold);if(!ids.length)return '<h2>持ち株と権利</h2><p>まだ株を持っていません。「市場」で気になる研究の株を買うと、その研究に関わる権利が手に入ります。</p>';
+  const id=me.hold[ui.sel]?ui.sel:ids[0],t=find(S,id),x=t.theme,talk=nextTalk(S,id),open=canPreview(S,id);
+  const pr=S.props.filter(p=>p.m===me.id&&p.t===id).slice(-3).reverse(),pk=S.perks.findLast(p=>p.m===me.id&&p.t===id);
+  return `<div class="two"><section><h2>持ち株</h2><p class="sub">ここは自分にしか見えません。研究を選ぶと、使える権利が出ます。</p>${ids.map(i=>{const h=me.hold[i],z=find(S,i);return `<button class="row own" id="h-${i}" data-a="sel" data-v="${i}" aria-pressed="${i===id}"><span class="nm">${esc(z.theme.name)}<br><small>${z.team}、${kabu(h.n)}</small></span><span class="ch">売ると<br>${num(quoteSell(z,h.n))}pt</span></button>`}).join('')}
+  <p style="margin-top:12px">${bothTeams(S,me)?'Aegis と Share の両方の株を持っているので、<b>配当が1.5倍</b>になります。':'もう一方のチームの株も持つと、配当が1.5倍になります。'}</p></section>
+  <section><h2>「${esc(x.name)}」の株主の権利</h2>
+  <h3>株主優待</h3><p>${esc(x.perk)}</p><div class="line"><button class="main" id="b-perk" data-a="perk" data-v="${id}"${pk?.st==='wait'?' disabled':''}>優待を申し込む</button>${pk?`<span class="sub">${pk.st==='wait'?`申し込み済み。${nm(id)}の対応待ちです`:`${fmt(S,pk.d)}の申し込みは対応済み`}</span>`:''}</div>
+  <h3>株主提案</h3><label for="ptext">「この条件でも試してみたら？」を1つ提案できます</label><input type="text" id="ptext" class="wide" maxlength="100" placeholder="入力の数を10倍にした場合も試してみたら？"><div class="line"><button id="b-prop" data-a="prop" data-v="${id}">提案する</button></div>${pr.map(p=>`<p class="sub">${fmt(S,p.d)}「${esc(p.text)}」<br>${PS[p.st]}</p>`).join('')}
+  <h3>発表資料の先行公開</h3>${open?`<div class="slide"><b>${esc(x.name)}</b><p>前回の目標：${esc(x.goal||'なし')}</p><p>${esc(x.memo||'今回の進み具合と、相談したい点を発表します。（見本の資料）')}</p></div><label for="ctext">研究者へのコメント</label><input type="text" id="ctext" class="wide" maxlength="100"><div class="line"><button id="b-com" data-a="com" data-v="${id}">コメントを送る</button></div>`:`<p>発表の前日（${talk?day(talk.d-1):'未定'}）に見られます。</p>`}
+  <h3>謝辞</h3><p>合宿の時点で一番多く株を持っていると、本人と研究者の両方が同意した場合に、論文の謝辞に名前が載ります。</p></section></div>`;
+}
+function mine(me){
+  if(me.gov)return onlyStudent('自分の研究');
+  const x=me.theme,hs=students(S).filter(m=>m.hold[me.id]),pr=S.props.filter(p=>p.t===me.id).slice(-5).reverse(),pk=S.perks.filter(p=>p.t===me.id&&p.st==='wait'),cs=S.comments.filter(c=>c.t===me.id).slice(-4).reverse();
+  return `<h2>${esc(x.name)}</h2><div class="two"><section><h3>株主と、買った理由</h3><p class="sub">株主が誰かは、研究者の自分だけが見られます。</p>${hs.length?`<ul class="say">${hs.map(m=>`<li><b>${esc(m.name)}さん</b>（${m.team}）<br>「${esc(m.hold[me.id].why)}」</li>`).join('')}</ul>`:'<p>まだ株主はいません。</p>'}
+  <h3>資料へのコメント</h3>${cs.length?`<ul class="say">${cs.map(c=>`<li><b>${nm(c.m)}</b> <small>${fmt(S,c.d)}</small><br>${esc(c.text)}</li>`).join('')}</ul>`:'<p>まだコメントはありません。</p>'}</section>
+  <section><h3>届いた申請</h3>${inbox(S.reqs.filter(q=>q.st==='wait'&&q.to===me.id))}<h3>届いた株主提案</h3>${pr.length?`<ul class="say">${pr.map(p=>`<li><b>${nm(p.m)}</b><br>${esc(p.text)}${p.st==='wait'?`<div class="line"><button class="main" id="py${p.id}" data-a="pyes" data-v="${p.id}">試してみる</button><button id="pn${p.id}" data-a="pno" data-v="${p.id}">今回は見送る</button></div>`:`<br><small>${PS[p.st]}</small>`}</li>`).join('')}</ul>`:'<p>まだ提案はありません。</p>'}
+  <h3>優待の申し込み</h3>${pk.length?pk.map(p=>`<div class="line"><span>${nm(p.m)}「${esc(p.text)}」</span><button id="pd${p.id}" data-a="pdone" data-v="${p.id}">対応した</button></div>`).join(''):'<p>対応待ちの申し込みはありません。</p>'}
+  <h3><label for="perk">自分の株主優待</label></h3><input type="text" id="perk" class="wide" maxlength="60" value="${esc(x.perk)}"><div class="line"><button id="b-setperk" data-a="setperk">優待を更新する</button></div>
+  <h3><label for="memo">次の発表資料の要点</label></h3><p class="sub">発表の前日から、株主だけが見られます。</p><input type="text" id="memo" class="wide" maxlength="140" value="${esc(x.memo)}" placeholder="実験の途中結果と、比べ方の相談"><div class="line"><button id="b-memo" data-a="memo">保存する</button></div></section></div>`;
+}
+const QS={wait:'返事待ち',yes:'承認されました',no:'見送り（pt返却済み）',back:'取り下げ（pt返却済み）',late:'期限切れ（pt返却済み）'};
+const detail=q=>q.kind==='swap'?`${nm(q.m)}の${day(q.a)} と ${nm(q.to)}の${day(q.b)}`:q.kind==='collab'?`「${th(q.to)}」`:q.kind==='snack'?esc(q.what):'';
+function inbox(list){return list.length?`<ul class="say">${list.map(q=>`<li><b>${nm(q.m)}</b><br>${USES[q.kind].name}${detail(q)?`<br><small>${detail(q)}</small>`:''}${q.kind==='collab'?'<br><small>実際の貢献をもとに判断してください。</small>':''}<div class="line"><button class="main" id="qy${q.id}" data-a="qyes" data-v="${q.id}">承認する</button><button id="qn${q.id}" data-a="qno" data-v="${q.id}">見送る</button></div></li>`).join('')}</ul>`:'<p>返事待ちの申請はありません。</p>'}
+function spend(me){
+  if(me.gov)return onlyStudent('ptを使う');
+  const own=S.sessions.find(z=>z.d>S.day&&z.who.includes(me.id)),pairs=[];if(own)for(const b of S.sessions)for(const w of b.who)if(w!==me.id&&swapOk(S,own.d,b.d,me.id,w))pairs.push([`${own.d}|${b.d}|${w}`,`${find(S,w).name}さん　${day(b.d)}`]);
+  const held=Object.keys(me.hold).map(i=>[i,`${find(S,i).name}さん「${find(S,i).theme.name}」`]),qs=S.reqs.filter(q=>q.m===me.id).slice(-6).reverse();
+  const item=(k,note,ctl,ok=true)=>{const u=USES[k],w=S.reqs.some(q=>q.m===me.id&&q.kind===k&&q.st==='wait'),lack=u.cost-me.pt;
+    return `<section class="use"><div class="usehead"><h3>${u.name}</h3><b>${num(u.cost)}pt</b></div><p class="sub">${note}</p>${ctl}<div class="line"><button class="main" id="u-${k}" data-a="apply" data-v="${k}"${w||lack>0||!ok?' disabled':''}>申請する</button><span class="sub">${w?'返事待ちです':lack>0?`あと${num(lack)}pt必要です`:''}</span></div></section>`};
+  return `<div class="two"><section><h2>ptを使う</h2><p class="sub">申請するとptが引かれます。見送りになったら、全額戻ります。</p>
+  ${item('snack','総裁が承認します。','<select id="what" aria-label="ほしいもの"><option>お菓子</option><option>ジュース</option></select>')}
+  ${item('swap','相手の研究員が承認します。',pairs.length?`<p>自分の次の発表　<b>${day(own.d)}</b></p><label for="pair">入れ替える相手</label><select id="pair">${opts(pairs)}</select>`:'<p>今は入れ替えられる発表がありません。</p>',!!pairs.length)}
+  ${item('collab','研究者本人が、実際の貢献をもとに承認します。',held.length?`<select id="ct" aria-label="共著に申請する研究">${opts(held)}</select>`:'<p>株を持つと、その研究を選べます。</p>',!!held.length)}
+  ${item('slide','先生が承認します。','')}</section>
+  <section><h2>申請の状況</h2>${qs.length?`<ul class="say">${qs.map(q=>`<li>${USES[q.kind].name}${detail(q)?`<br><small>${detail(q)}</small>`:''}<br><b>${QS[q.st]}</b>${q.st==='wait'?` <button class="text" id="qb${q.id}" data-a="qno" data-v="${q.id}">取り下げる</button>`:''}</li>`).join('')}</ul>`:'<p>まだ申請はありません。</p>'}</section></div>`;
+}
+function governor(me){
+  const g=S.members.find(m=>m.gov);
+  if(!me.gov)return `<h2>総裁室</h2><p>ここは総裁だけが操作できます。</p><button class="main" id="b-gov" data-a="me" data-v="${g.id}">${esc(g.name)}（総裁）に切り替える</button>`;
+  const o=overview(S),hi=Math.max(1,...o.stocks.map(x=>x.pt)),cur=S.boost?.ym===ym(S)?S.boost.team:'';
+  return `<div class="two"><section><h2>届いた申請</h2>${inbox(S.reqs.filter(q=>q.st==='wait'&&USES[q.kind].by==='gov'))}<h2 class="gap">金融政策</h2><p>今月の配当をチーム単位で変えられます。月が替わると通常に戻ります。</p><div class="line">${[['Aegis','Aegis の配当を2倍'],['Share','Share の配当を2倍'],['','通常どおり']].map(([v,n])=>`<button id="bo-${v}" data-a="boost" data-v="${v}" aria-pressed="${cur===v}">${n}</button>`).join('')}</div>
+  <h2 class="gap">景気対策</h2><p>全員に同じptを配ります。月1回まで。</p>${S.stim===ym(S)?'<p class="sub">今月は実施済みです。</p>':`<label for="sw">ひと言</label><input type="text" id="sw" class="wide" maxlength="50" placeholder="学会の締切、お疲れさま"><div class="line"><label for="sp">1人あたりのpt</label><input type="number" id="sp" min="1" max="${R.stimMax}" value="2000"><button id="b-stim" data-a="stim">全員に配る</button></div>`}</section>
+  <section><h2>市場全体の様子</h2><p>投資のうち <b>${(o.cross*100).toFixed(0)}%</b> が、もう一方のチームの研究に向いています。</p>${TEAMS.map(k=>`<h3>${k}</h3>${o.stocks.filter(x=>x.t.team===k).map(x=>`<div class="meter"><span>${esc(x.t.theme.name)}</span><span class="n">${num(x.pt)}pt</span><div class="bar"><i style="width:${(x.pt/hi*100).toFixed(1)}%"></i></div></div>`).join('')}`).join('')}<p class="sub">誰がどの株を持っているかは、総裁にも表示されません。</p></section></div>`;
+}
+function campPage(me){
+  const left=S.end-S.day;
+  if(left)return `<h2>シーズン${S.season}の合宿</h2><p>合宿は${day(S.end)}、あと${left}日です。当日に、次の3つを行います。</p><ul><li>最も多くの研究を、長く追い続けた投資家を表彰する</li><li>その年の大株主を決め、謝辞に載せてよいか確認する</li><li>次のシーズンに向けて、株主優待を更新する</li></ul><button class="main" id="b-camp" data-a="go" data-v="camp">合宿まで進める</button>`;
+  const w=winners(S),ask=(id,key,text)=>{const v=S.ack[id]?.[key];return `<p>${text}</p><div class="line"><button id="ay${key}${id}" data-a="ackyes" data-v="${id}" aria-pressed="${v===true}">載せてよい</button><button id="an${key}${id}" data-a="ackno" data-v="${id}" aria-pressed="${v===false}">載せない</button><span class="sub">${S.ack[id]?.owner&&S.ack[id]?.holder?'両方が同意しました。謝辞に載ります':''}</span></div>`};
+  let mineHtml='<p>学生に切り替えると、自分に関係する大株主だけが表示されます。</p>';
+  if(!me.gov){const top=topHolder(S,me.id),won=students(S).filter(t=>t.id!==me.id&&topHolder(S,t.id)?.id===me.id);
+    mineHtml=(top?ask(me.id,'owner',`自分の研究の大株主は<b>${nm(top.id)}</b>です。謝辞に名前を載せますか？`):'<p>自分の研究には、まだ株主がいません。</p>')+won.map(t=>ask(t.id,'holder',`「${esc(t.theme.name)}」の大株主になりました。謝辞に自分の名前を載せてよいですか？`)).join('')}
+  return `<div class="award"><p>シーズン${S.season}　最も多くの研究を追い続けた投資家</p><strong>${w.length?w.map(x=>esc(x.m.name)+'さん').join('、'):'該当者なし'}</strong>${w.length?`<p>${w[0].n}件の研究を応援し、持っていた日数は合計${num(w[0].days)}日でした。</p>`:''}</div>
+  <div class="two"><section><h2>大株主と謝辞</h2>${mineHtml}</section><section><h2>次のシーズンへ</h2>${me.gov?'':`<label for="perk">来年の株主優待</label><input type="text" id="perk" class="wide" maxlength="60" value="${esc(me.theme.perk)}"><div class="line"><button id="b-setperk" data-a="setperk">優待を更新する</button></div>`}<p>株価、持ち株、ptは次のシーズンに引き継ぎます。</p><button class="main" id="b-next" data-a="next">シーズン${S.season+1}を始める</button></section></div>`;
+}
+function registry(){
+  const g=S.members.find(m=>m.gov),f=(k,m,v,n,l)=>`<input type="text" id="${k}-${m.id}" data-edit="${k}" data-v="${m.id}" maxlength="${n}" value="${esc(v)}" aria-label="${l}">`;
+  return `<h2>参加者と研究テーマ</h2><p>入力すると、そのまま反映されます。チームは追加するときに決めます。</p><div class="scroll"><table><tr><th>名前</th><th>チーム</th><th style="width:55%">研究テーマ</th><th></th></tr>
+  ${students(S).map(m=>`<tr><td>${f('name',m,m.name,20,'名前')}</td><td>${m.team}</td><td>${f('theme',m,m.theme.name,50,'研究テーマ')}</td><td class="n"><button id="x-${m.id}" data-a="del" data-v="${m.id}">${ui.confirm===m.id?'本当に削除する':'削除する'}</button></td></tr>`).join('')}
+  <tr><td>${f('name',g,g.name,20,'総裁の名前')}</td><td>総裁</td><td></td><td></td></tr>
+  <tr><td><input type="text" id="an" maxlength="20" placeholder="新しい人の名前" aria-label="新しい人の名前"></td><td><select id="ag" aria-label="チーム">${opts(TEAMS.map(t=>[t,t]))}</select></td><td><input type="text" id="at" maxlength="50" placeholder="研究テーマ" aria-label="新しい人の研究テーマ"></td><td class="n"><button class="main" id="b-add" data-a="add">追加する</button></td></tr></table></div>
+  <h3>最初からやり直す</h3><p>今の参加者のまま、今日をシーズンの初日にして、株価とptを初期状態に戻せます。</p><div class="line"><button id="b-restart" data-a="restart">${ui.confirm==='restart'?'本当に初期状態に戻す':'この参加者で最初から始める'}</button><button id="b-sample" data-a="sample">${ui.confirm==='sample'?'本当に見本に戻す':'見本データに戻す'}</button></div>`;
+}
+const TABS={market:['市場',market],sem:['決算発表',seminar],rights:['持ち株と権利',rights],mine:['自分の研究',mine],spend:['ptを使う',spend],gov:['総裁室',governor],camp:['合宿',campPage],reg:['登録',registry]};
+function quote(){
+  const sq=$('squote');if(sq){const t=find(S,ui.sel),h=find(S,ui.me).hold[t.id];try{const n=sellable(h,Number($('sn').value));
+    sq.textContent=`今売ると ${num(quoteSell(t,n))}pt 戻ります。株価は ${num(price(t))} から ${num(priceAt(Math.max(0,t.theme.v-n)))} になります。`}catch(x){sq.textContent=x.message}}
+  const q=$('quote');if(!q)return;const n=Number($('bpt').value);q.textContent=n>=100?`${kabu(quoteBuy(find(S,ui.sel),n))}もらえます`:''}
+const ICON={market:'<path d="M3 4v16h18M7 15l4-5 4 3 5-7"/>',sem:'<path d="M3 4h18v11H3zM12 15v3M8 21l4-3 4 3"/>',rights:'<path d="M3 7h18v4a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v11"/>',
+  mine:'<path d="M5 3h10l4 4v14H5zM9 11h6M9 15h6"/>',gov:'<path d="M3 9l9-5 9 5zM5 20h14M7 9v8M12 9v8M17 9v8"/>',camp:'<path d="M12 4l9 16H3zM12 12l4 8H8z"/>',more:'<path d="M4 7h16M4 12h16M4 17h16"/>'};
+const SHORT={rights:'持ち株',more:'その他'};
+const MORE={spend:'お菓子、発表順の変更、共著などを申請する',camp:'1年の締めくくり。表彰と謝辞',reg:'名前と研究テーマを変える'};
+const navOf=me=>me.gov?['market','sem','gov','camp','more']:['market','sem','rights','mine','more'];
+const moreOf=me=>me.gov?['reg']:['spend','camp','reg'];
+function more(me){return `<h2>その他</h2><div class="menu">${moreOf(me).map(k=>`<button id="tab-${k}" data-a="tab" data-v="${k}">${TABS[k][0]}<small>${MORE[k]}</small></button>`).join('')}</div>
+  <label><input type="checkbox" id="auto"${S.auto?' checked':''}>時間を進めるとき、${esc(students(S)[0].name)}さん以外は自動で動く</label><p class="sub" style="margin-top:8px">動きは見本用の作り物です。</p>`}
+TABS.more=['その他',more];
+let lastView='',listY=0,hide=0;
+function render(){
+  const y=scrollY;
+  if(!find(S,ui.me)?.gov)ui.me=students(S)[0].id; // 画面は、学生1人と先生の2つだけ
+  if(!students(S).some(m=>m.id===ui.sel))ui.sel=students(S)[0].id;
+  const me=find(S,ui.me),nav=navOf(me),sub=moreOf(me);
+  if(!nav.includes(ui.tab)&&!sub.includes(ui.tab))ui.tab=me.gov?'gov':'market';
+  const f=document.activeElement?.id,t=dateOf(S),over=camp(S),end=over?' disabled':'';
+  const keep=ui.err?[...app.querySelectorAll('input[id]:not([type=checkbox]),select')].map(x=>[x.id,x.value]):[];
+  const val=me.gov?0:Object.entries(me.hold).reduce((a,[i,h])=>a+quoteSell(find(S,i),h.n),0);
+  let body=TABS[ui.tab][1](me);
+  const split=ui.tab==='market'||(ui.tab==='rights'&&Object.keys(me.hold).length>0),item=split&&ui.open;
+  if(!split)ui.open=false;
+  if(split)body=body.replace(/class="(market|two)"/,'class="$1 split"');
+  if(ui.tab==='market'&&item&&me.hold?.[ui.sel]&&!over)body+='<div class="line"><button id="b-tor" data-a="torights">この研究の株主の権利を使う</button></div>';
+  const back=item?`<button class="back" id="b-back" data-a="back">‹ ${ui.tab==='market'?'市場':'持ち株'}に戻る</button>`:sub.includes(ui.tab)?'<button class="back" id="b-back" data-a="tab" data-v="more">‹ その他に戻る</button>':'';
+  app.innerHTML=`<h1 class="name">研究室株式市場</h1>
+  <header class="head"><div class="go"><strong>${t.getUTCMonth()+1}月${t.getUTCDate()}日（${W[t.getUTCDay()]}）</strong><button class="main" id="b-1" data-a="go" data-v="1"${end}>1日進める</button><button id="b-time" data-a="sheet" aria-haspopup="dialog">時間</button></div>
+  <div class="who"><div class="set" role="group" aria-label="表示する画面">${[students(S)[0],S.members.find(m=>m.gov)].map(m=>`<button class="magnet" id="p-${m.id}" data-a="me" data-v="${m.id}" aria-pressed="${m.id===me.id}">${esc(m.name)}</button>`).join('')}</div>
+  <div class="have">${me.gov?'総裁の画面':`手持ち<b>${num(me.pt)}pt</b><br>持ち株を売ると ${num(val)}pt`}</div></div></header>
+  <main tabindex="-1" data-view="${item?'item':'list'}">${back}${body}</main>
+  <div role="status">${ui.msg?`<div class="status toast${ui.err?' err':''}">${esc(ui.msg)}</div>`:''}</div>
+  <nav class="tray" aria-label="画面"><div>${nav.map(k=>`<button id="nav-${k}" data-a="tab" data-v="${k}"${ui.tab===k||(k==='more'&&sub.includes(ui.tab))?' aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${SHORT[k]||TABS[k][0]}</button>`).join('')}</div></nav>
+  ${ui.sheet?`<div class="veil" data-a="sheet"></div><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh"><h2 id="sh">時間を進める</h2>
+  <p class="sub">今は${t.getUTCFullYear()}年${t.getUTCMonth()+1}月${t.getUTCDate()}日です。${over?'合宿の日なので、これ以上は進められません。続けるには、最初の状態に戻すか、「合宿」で次のシーズンを始めてください。':''}</p>
+  <button id="b-p" data-a="go" data-v="eve"${end}>発表の前日へ</button><button id="b-m" data-a="go" data-v="30"${end}>1か月進める</button><button id="b-c" data-a="go" data-v="camp"${end}>合宿まで進める</button>
+  <h2 style="margin:24px 0 0">元に戻す</h2><button id="b-undo" data-a="undo"${undo?'':' disabled'}>1つ前に戻す</button><button id="b-reset" data-a="reset">${ui.confirm==='reset'?'本当に戻す':'最初の状態に戻す'}</button>
+  ${ui.confirm==='reset'?'<p class="sub" style="margin:8px 0 0">株価、持ち株、ptなどを最初の状態に戻します。登録した名前、研究テーマ、優待は残ります。</p>':''}
+  <button class="main" id="b-close" data-a="sheet" style="margin-top:24px">閉じる</button></section>`:''}`;
+  document.body.style.overflow=ui.sheet?'hidden':'';
+  if(ui.sheet&&ui.confirm==='reset')app.querySelector('.toast')?.remove();
+  for(const [i,v] of keep){const x=$(i);if(x)x.value=v}
+  const view=[ui.me,ui.tab,!!item].join('/');
+  if(view!==lastView){
+    const list=[ui.me,ui.tab,false].join('/'),from=[ui.me,ui.tab,true].join('/');
+    if(item&&lastView===list)listY=y;
+    scrollTo(0,!item&&lastView===from?listY:0);lastView=view;
+  }
+  if(ui.sheet&&f==='b-time')$('b-p').focus({preventScroll:true});else if(f)$(f)?.focus({preventScroll:true});
+  clearTimeout(hide);if(ui.msg&&!ui.err&&!ui.confirm)hide=setTimeout(()=>app.querySelector('.toast')?.remove(),5000);
+  quote();save();
+}
+/* 研究の詳細を開いたときは、スマホの「戻る」操作で一覧に戻れるようにする */
+function openItem(v){ui.sel=v;if(!ui.open)try{history.pushState({item:1},'')}catch{}ui.open=true}
+addEventListener('popstate',()=>{if(ui.open||ui.sheet){ui.open=false;ui.sheet=false;ui.msg=null;render()}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&ui.sheet){ui.sheet=false;render();$('b-time').focus()}});
+const $=id=>document.getElementById(id),val=id=>Number($(id).value||NaN);
+const ask=k=>{if(ui.confirm===k){ui.confirm=null;return true}ui.confirm=k;say('もう一度押すと実行します。');return false};
+function steps(v){if(v==='camp')return S.end-S.day;if(v!=='eve'&&v!=='talk')return Math.min(Number(v),S.end-S.day);
+  const off=v==='eve'?1:0,x=S.sessions.find(x=>x.d-off>S.day);return Math.min((x?x.d-off:S.day+1)-S.day,S.end-S.day)}
+const ACT={
+  me(v){ui.me=v;ui.open=false},tab(v){ui.tab=v;ui.open=false},sel(v){openItem(v)},sheet(){ui.sheet=!ui.sheet},
+  back(){if(history.state?.item)history.back();else ui.open=false},torights(){ui.tab='rights';ui.open=true},
+  go(v){ui.sheet=false;const n=steps(v);undo=JSON.stringify(S);for(let i=0;i<n;i++)closeDay(S,ui.me);
+    if(camp(S)){ui.tab='camp';say('合宿の日になりました。シーズンの締めくくりです。')}else if(today(S).length)say(`${n}日進めました。今日は labseminar です。「決算発表」で目標を判定できます。`);else if(v==='eve')say(`${n}日進めました。明日の発表資料を、株主が見られます。`);else say(`${n}日進めました。${dow(S)===MEET?'今日は定例会です。':''}`)},
+  undo(){ui.sheet=false;S=JSON.parse(undo);undo=null;say('1つ前の状態に戻しました。')},
+  buy(){const n=buy(S,ui.me,ui.sel,val('bpt'),$('why').value);say(`${kabu(n)}買いました。理由は${find(S,ui.sel).name}さんに届きます。`)},
+  sell(){const h=find(S,ui.me).hold[ui.sel],n=sellable(h,Number($('sn').value));say(`${kabu(n)}売りました。${num(sell(S,ui.me,ui.sel,n))}ptが戻りました。`)},
+  yes(v){judge(S,ui.me,v,true);say('「達成した」と判定しました。')},no(v){judge(S,ui.me,v,false);say('「次回に持ち越し」と判定しました。')},
+  goal(){declare(S,ui.me,$('goal').value);say('次回までの目標を宣言しました。')},
+  perk(v){usePerk(S,ui.me,v);say('優待を申し込みました。')},prop(v){propose(S,ui.me,v,$('ptext').value);say('提案を送りました。')},com(v){comment(S,ui.me,v,$('ctext').value);say('コメントを送りました。')},
+  pyes(v){answer(S,Number(v),true);say('提案を採用しました。次のゼミで結果を報告します。')},pno(v){answer(S,Number(v),false);say('提案を見送りました。')},
+  pdone(v){S.perks.find(p=>p.id===Number(v)).st='done';say('優待を対応済みにしました。')},
+  setperk(){find(S,ui.me).theme.perk=need($('perk').value,'優待の内容を書いてください');say('優待を更新しました。')},memo(){find(S,ui.me).theme.memo=$('memo').value.trim();say('保存しました。')},
+  apply(k){let x={};if(k==='snack')x={what:$('what').value};if(k==='collab')x={to:$('ct').value};if(k==='swap'){const [a,b,to]=$('pair').value.split('|');x={a:Number(a),b:Number(b),to}}
+    apply(S,ui.me,k,x);say(`申請しました。${x.to?find(S,x.to).name+'さん':'総裁'}の返事を待ちます。`)},
+  qyes(v){settle(S,Number(v),ui.me,true);say('申請を承認しました。')},qno(v){settle(S,Number(v),ui.me,false);say('申請を終了し、ptを全額戻しました。')},
+  boost(v){setBoost(S,v);say('政策を発表しました。')},stim(){stimulus(S,val('sp'),$('sw').value);say('全員にptを配りました。')},
+  ackyes(v){consent(S,ui.me,v,true);if(S.auto)S.ack[v][ui.me===v?'holder':'owner']??=true;say(`「載せてよい」と答えました。${S.auto?'見本では、相手も同意したことにします。':''}`)},ackno(v){consent(S,ui.me,v,false);say('「載せない」と答えました。')},
+  next(){nextSeason(S);undo=null;ui.tab='market';say(`シーズン${S.season}が始まりました。`)},
+  add(){const n=need($('an').value,'名前を入力してください'),t=need($('at').value,'研究テーマを入力してください');addMember(S,n,$('ag').value,t);const g=S.members.findIndex(m=>m.gov);S.members.push(S.members.splice(g,1)[0]);resetSessions(S);S.judge={};say(`${n}さんを追加しました。`)},
+  del(v){if(!ask(v))return;removeMember(S,v);say('削除しました。この研究に入っていたptは、株主に返しました。')},
+  restart(){if(!ask('restart'))return;const auto=S.auto;S=newState(people(),isoToday(),Date.now()|0);S.auto=auto;fresh(S);undo=null;say('初期状態に戻しました。')},
+  reset(){if(!ask('reset')){say('株価、持ち株、ptなどを最初の状態に戻します。登録した人、研究テーマ、優待は残ります。もう一度押すと実行します。');return}
+    const old=JSON.stringify(S);fresh(sample(people()));undo=old;say('最初の状態に戻しました。「1つ前に戻す」で取り消せます。')},
+  sample(){if(!ask('sample'))return;fresh(sample());undo=null;say('見本データに戻しました。')}
+};
+app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,k=b.dataset.v;
+  ui.msg=null;ui.err=false;if(ui.confirm&&ui.confirm!==k&&ui.confirm!==a)ui.confirm=null;
+  if(!['go','undo','me','tab','sel','reset','sheet','back','torights'].includes(a))undo=null;
+  const snap=JSON.stringify(S);try{ACT[a](k)}catch(x){S=JSON.parse(snap);say(x.message,true)}render()});
+app.addEventListener('input',e=>{if(['bpt','sn'].includes(e.target.id))quote()});
+app.addEventListener('click',e=>{const b=e.target.closest('[data-fill]');if(b){$('sn').value=b.dataset.fill;quote()}});
+app.addEventListener('change',e=>{const x=e.target;if(x.id==='auto'){S.auto=x.checked;save()}
+  if(x.dataset.edit){const m=find(S,x.dataset.v),isName=x.dataset.edit==='name',v=x.value.trim();if(!v){x.value=isName?m.name:m.theme.name;return}
+    if(isName){m.name=v;const p=$('p-'+m.id);if(p)p.textContent=v}else m.theme.name=v;undo=null;save()}});
+function hover(e){const c=e.target.closest?.('#chart');if(!c){const t=$('tip');if(t&&!t.hidden){t.hidden=true;$('cross').setAttribute('visibility','hidden')}return}
+  const z=scale(find(S,ui.sel)),b=c.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*C.w,n=z.a.length-1,i=Math.max(0,Math.min(n,Math.round((x-C.l)/(C.w-C.l-C.r)*n)))||0,q=z.a[i],px=z.x(i);
+  $('cross').setAttribute('x1',px);$('cross').setAttribute('x2',px);$('cross').setAttribute('visibility','visible');$('dot').setAttribute('cx',px);$('dot').setAttribute('cy',z.y(q.p));
+  const t=$('tip');t.hidden=false;t.textContent=`${fmt(S,q.d)}　${num(q.p)}pt`;t.style.left=Math.max(14,Math.min(86,px/C.w*100))+'%'}
+app.addEventListener('pointermove',hover);app.addEventListener('pointerdown',hover);
+render();
+</script>
+</body>
+</html>
