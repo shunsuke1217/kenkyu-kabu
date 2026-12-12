@@ -96,12 +96,415 @@ dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;margin:12px 0
 .meter{display:grid;grid-template-columns:1fr auto;gap:0 12px;font-size:14px;margin-bottom:6px}.meter .bar{grid-column:1/-1;height:10px;margin:2px 0 6px}
 .award{background:var(--magnet);padding:24px 28px;border-radius:10px;margin-bottom:28px}.award p{margin:0}.award strong{display:block;font:700 40px/1.4 "Hiragino Maru Gothic ProN","BIZ UDPGothic",sans-serif}
 .use{border-bottom:1px solid var(--rule);padding:14px 0 8px}.use select{width:100%}.usehead{display:flex;justify-content:space-between;gap:16px;align-items:baseline}.usehead h3{margin:0}.usehead b{font-size:18px;white-space:nowrap}.use p{margin:4px 0 8px}
+.top{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.lang{display:flex}.lang button{min-height:36px;padding:4px 12px;font-size:14px;border-color:var(--frame)}.lang button:first-child{border-radius:6px 0 0 6px}.lang button:last-child{border-radius:0 6px 6px 0;border-left:0}
 .tag{white-space:nowrap;display:inline-block}
 </style>
 </head>
 <body>
 <div class="wrap" id="app"></div>
 
+<script id="i18n">
+/* ===== 日本語と英語の切り替え =====
+   画面もルールも日本語のものが元。英語にするときは、下の表で元のプログラムの文章を置き換えて動かし直す。
+   日本語の文章を直したり足したりしたら、この表も直す */
+/* 見本の人、研究テーマ、目標など。保存したデータの中身も、この表で両方向に訳す */
+const DATA=[
+  ["三上", "Mikami"],
+  ["河野", "Kono"],
+  ["上野", "Ueno"],
+  ["江口", "Eguchi"],
+  ["大森", "Omori"],
+  ["加納", "Kano"],
+  ["木村", "Kimura"],
+  ["久保", "Kubo"],
+  ["先生", "Professor"],
+  ["要求分析によるPreControllerSynthesisの効率化", "Efficient PreController Synthesis through Requirements Analysis"],
+  ["段階的制御器合成の解なし原因特定", "Identifying Why Stepwise Controller Synthesis Has No Solution"],
+  ["要求文書の曖昧さ検出", "Detecting Ambiguity in Requirements Documents"],
+  ["自己適応システムの実行時検証", "Runtime Verification of Self-Adaptive Systems"],
+  ["テスト自動生成の高速化", "Faster Automated Test Generation"],
+  ["手書き図からの設計図復元", "Recovering Design Models from Hand-Drawn Diagrams"],
+  ["音声対話ロボットの間の取り方", "Turn-Taking Pauses in Spoken Dialogue Robots"],
+  ["オープンソース開発者の離脱予測", "Predicting When Open Source Developers Leave"],
+  ["MTSA の個別講習（30分）", "One-on-one MTSA tutorial (30 min)"],
+  ["研究の話を30分じっくり聞ける", "A 30-minute chat about the research"],
+  ["文章の読みにくい所を1ページ分チェック", "A readability check of one page of your writing"],
+  ["自作の可視化ツールを先に使える", "Early access to a homemade visualization tool"],
+  ["テストコードの相談に乗る（30分）", "Advice on your test code (30 min)"],
+  ["好きな絵をきれいな図に直す", "Any sketch of yours redrawn as a clean figure"],
+  ["手作りクッキー", "Homemade cookies"],
+  ["GitHub の使い方講習（30分）", "GitHub tutorial (30 min)"],
+  ["評価実験を1つ回して、結果をグラフにする", "Run one experiment and plot the results"],
+  ["関連研究を3本読み、違いを表にまとめる", "Read three related papers and tabulate the differences"],
+  ["提案手法の擬似コードを書き上げる", "Finish the pseudocode for the proposed method"],
+  ["失敗した例を3つ集めて原因を分類する", "Collect three failed cases and classify the causes"],
+  ["小さな例題で最後まで動かす", "Get a small example working end to end"],
+  ["評価に使うデータを決める", "Choose the data for the evaluation"],
+  ["論文の導入を1ページ書く", "Write one page of the paper’s introduction"],
+  ["処理時間を測り、一番遅い所を特定する", "Measure the running time and find the slowest part"],
+  ["自分の研究にも使えそうだと思った", "It looks useful for my own research"],
+  ["前回の発表の図が分かりやすかった", "The figures in the last talk were easy to follow"],
+  ["まだ誰もやっていない所が面白い", "I like that nobody has done this yet"],
+  ["次の実験の結果が気になる", "I want to see the next experiment’s results"],
+  ["違う分野なので話を聞いてみたい", "It’s a different field, so I’d like to hear more"],
+  ["困っている人が多い問題だと思う", "I think many people struggle with this problem"],
+  ["質問への答えを聞いて続きが知りたくなった", "The Q&A made me want to know what comes next"],
+  ["入力の数を10倍にした場合も試してみたら？", "How about trying ten times as many inputs?"],
+  ["あえて失敗する例も見せてみたら？", "How about also showing a case that fails?"],
+  ["一番単純な方法とも比べてみたら？", "How about comparing it with the simplest method?"],
+  ["別の分野のデータでも試してみたら？", "How about trying data from another field?"],
+  ["2枚目の図に単位があると読みやすいです", "Units on the second figure would make it easier to read"],
+  ["最初に例を1つ見せてほしいです", "Please show one example at the start"],
+  ["結果の表が分かりやすいです", "The results table is easy to follow"],
+  ["お菓子", "Snacks"],
+  ["ジュース", "Juice"],
+  ["学会の締切、お疲れさま", "Great work on the conference deadline"]
+];
+/* ニュースの文。{a} と {b} には名前や数が入る */
+const NEWS=[
+  ["{a}さんと{b}さんが labseminar の順番を変更", "{a} and {b} swapped lab seminar slots"],
+  ["先生が、{a}さんの labseminar のスライドを作ることに", "The professor will make {a}’s lab seminar slides"],
+  ["総裁「今月は {a} の銘柄の配当を2倍にする」", "Governor: “Team {a} dividends are doubled this month.”"],
+  ["総裁「今月の配当は、両チームとも通常どおりとする」", "Governor: “Dividends are back to normal for both teams this month.”"],
+  ["景気対策として全員に{a}ptを配布。「{b}」", "Stimulus: everyone received {a} pt. “{b}”"],
+  ["景気対策として全員に{a}ptを配布", "Stimulus: everyone received {a} pt."],
+  ["「{a}」が目標を達成。1株{b}ptの配当", "“{a}” met its goal. Dividend: {b} pt per share"],
+  ["シーズン{a}が開幕", "Season {a} has begun"]
+];
+/* 画面とルールの文章 */
+const CODE=[
+  ["`${t.getUTCMonth()+1}/${t.getUTCDate()}`", "`${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[t.getUTCMonth()]} ${t.getUTCDate()}`"],
+  ["'ja-JP'", "'en-US'"],
+  ["'日月火水木金土'", "'Sun Mon Tue Wed Thu Fri Sat'.split(' ')"],
+  ["`${fmt(S,d)}（${W[dow(S,d)]}）`", "`${W[dow(S,d)]}, ${fmt(S,d)}`"],
+  ["||'')+'さん'", "||'')"],
+  ["'0.1株未満'", "'less than 0.1 shares'"],
+  ["+'株'", "+' shares'"],
+  ["総裁は株を持てません", "The Governor cannot hold shares"],
+  ["この研究の株を持つと使えます", "You need shares in this research to use this"],
+  ["総裁は株を売買できません。", "The Governor cannot trade shares."],
+  ["総裁は株を売買できません", "The Governor cannot trade shares"],
+  ["合宿中は売買できません。", "Trading is closed during the retreat."],
+  ["合宿中は売買できません", "Trading is closed during the retreat"],
+  ["自分の研究の株は買い増せません", "You cannot buy shares in your own research"],
+  ["100pt以上の整数で入力してください", "Enter a whole number of 100 pt or more"],
+  ["`ptが足りません。手持ちは${num(m.pt)}ptです`", "`Not enough pt. You have ${num(m.pt)} pt`"],
+  ["なぜ買うかを1行書いてください。研究者本人に届きます", "Write one line on why you are buying. The researcher will see it"],
+  ["売る株数を、0より大きい数で入力してください", "Enter a number of shares greater than 0"],
+  ["持っている株数を超えています", "That is more shares than you hold"],
+  ["この研究の株を持っていません", "You hold no shares in this research"],
+  ["判定は学生だけが行います", "Only students judge goals"],
+  ["今日判定する目標ではありません", "This goal is not up for judging today"],
+  ["自分の目標は判定できません。", "You cannot judge your own goal."],
+  ["自分の目標は判定できません", "You cannot judge your own goal"],
+  ["目標を宣言できるのは、発表の日だけです", "You can only declare a goal on the day you present"],
+  ["次回までの目標を1行で書いてください", "Write your next goal in one line"],
+  ["前の提案の結果が出るまで、次の提案はできません", "You can propose again once your last proposal is settled"],
+  ["提案の内容を書いてください", "Write your proposal first"],
+  ["すでに申し込んでいます", "You have already requested this"],
+  ["資料が見られるのは、発表の前日と当日です", "The slides are open only the day before and the day of the talk"],
+  ["コメントを書いてください", "Write a comment first"],
+  ["先生に labseminar のスライドを作ってもらう", "Have the professor make your lab seminar slides"],
+  ["labseminar の順番を変更する", "Swap your lab seminar slot"],
+  ["お菓子・ジュース", "Snacks or juice"],
+  ["投資している研究の論文の共著に申請する", "Apply to co-author a paper on research you invest in"],
+  ["申請は学生だけができます", "Only students can make requests"],
+  ["同じ申請の返事を待っているところです", "You are still waiting for a reply to the same request"],
+  ["この2つの発表は入れ替えられません", "These two talks cannot be swapped"],
+  ["投資している研究の中から選んでください", "Choose research you hold shares in"],
+  ["`ptが足りません。あと${num(u.cost-m.pt)}pt必要です`", "`Not enough pt. You need ${num(u.cost-m.pt)} pt more`"],
+  ["この申請には返事できません", "You cannot answer this request"],
+  ["`${find(s,q.m).name}さんと${b.name}さんが labseminar の順番を変更`", "`${find(s,q.m).name} and ${b.name} swapped lab seminar slots`"],
+  ["`先生が、${find(s,q.m).name}さんの labseminar のスライドを作ることに`", "`The professor will make ${find(s,q.m).name}’s lab seminar slides`"],
+  ["`総裁「今月は ${team} の銘柄の配当を2倍にする」`", "`Governor: “Team ${team} dividends are doubled this month.”`"],
+  ["総裁「今月の配当は、両チームとも通常どおりとする」", "Governor: “Dividends are back to normal for both teams this month.”"],
+  ["景気対策は月1回までです", "Stimulus is limited to once a month"],
+  ["`1〜${num(R.stimMax)}ptで入力してください`", "`Enter a whole number from 1 to ${num(R.stimMax)} pt`"],
+  ["`景気対策として全員に${num(pt)}ptを配布${why.trim()?`。「${why.trim()}」`:''}`", "`Stimulus: everyone received ${num(pt)} pt.${why.trim()?` “${why.trim()}”`:''}`"],
+  ["合宿です。次のシーズンを始めると、時間を進められます", "It is the retreat. Start the next season to move time forward"],
+  ["`「${th.name}」が目標を達成。1株${rate}ptの配当`", "`“${th.name}” met its goal. Dividend: ${rate} pt per share`"],
+  ["大株主は合宿の日に決まります", "Top shareholders are decided on the day of the retreat"],
+  ["研究者と大株主だけが答えられます", "Only the researcher and the top shareholder can answer"],
+  ["合宿の日に始められます", "You can start it on the day of the retreat"],
+  ["`シーズン${s.season}が開幕`", "`Season ${s.season} has begun`"],
+  ["学生は2人以上必要です", "At least two students are needed"],
+  ["総裁は株を持たず、個々の研究には関わりません。学生に切り替えると使えます。", "The Governor holds no shares and stays out of individual research. Switch to the student to use this page."],
+  ["横ばい", "No change"],
+  ["「${esc(t.theme.name)}」の株価の推移。現在${num(price(t))}pt", "Share price of “${esc(t.theme.name)}” over time. Now ${num(price(t))} pt"],
+  ["今日は合宿です。売買は終了しました。", "Today is the retreat. Trading has closed."],
+  ["`今日は labseminar です。決算発表は${now.map(nm).join('と')}。`", "`Today is the lab seminar. ${now.map(nm).join(' and ')} will present.`"],
+  ["`${dow(S)===MEET?'今日は定例会です。':''}次の labseminar は${day(S.sessions[0].d)}。決算発表は${S.sessions[0].who.map(nm).join('と')}です。`", "`${dow(S)===MEET?'Today is the weekly meeting. ':''}The next lab seminar is on ${day(S.sessions[0].d)}. ${S.sessions[0].who.map(nm).join(' and ')} will present.`"],
+  ["自分の研究です。最初から${R.own}株を持っていて、買い増しや売却はできません。", "This is your own research. You start with ${R.own} shares and cannot buy or sell them."],
+  ["応援して買う", "Buy to support"],
+  ["なぜ買うか（${nm(t.id)}本人に届きます）", "Why are you buying? (${nm(t.id)} will see this)"],
+  ["使うpt", "Spend (pt)"],
+  [">買う<", ">Buy<"],
+  ["<h3>売る<\/h3>", "<h3>Sell<\/h3>"],
+  [">売る<\/button>", ">Sell<\/button>"],
+  ["${kabu(h.n)}を持っています。売っても、研究者には通知されません。", "You hold ${kabu(h.n)}. The researcher is not told when you sell."],
+  ["売る株数", "Shares to sell"],
+  ["全部の株数を入れる", "Sell all"],
+  ["今月は ${S.boost.team} の配当が2倍です。", "Team ${S.boost.team} dividends are doubled this month."],
+  ["<h2 class=\"team\">${g}<\/h2>", "<h2 class=\"team\">Team ${g}<\/h2>"],
+  [" <small class=\"tag\">自分の研究<\/small>", " <small class=\"tag\">Your research<\/small>"],
+  [" <small>株主<\/small>", " <small class=\"tag\">You hold shares<\/small>"],
+  ["株価は研究の良し悪しではなく、みんなの関心の大きさです。％は1か月前との比較です。", "The price shows how much interest a topic is getting, not how good the research is. Percentages compare with one month ago."],
+  ["ニュース", "News"],
+  ["まだニュースはありません。時間を進めると届きます。", "No news yet. Move time forward to get some."],
+  ["次回までの目標（1行）", "Goal for next time (one line)"],
+  ["次回までの目標", "Goal for next time"],
+  ["次の発表で宣言します", "To be declared at the next talk"],
+  ["<dt>株主優待<\/dt>", "<dt>Shareholder perk<\/dt>"],
+  ["<dt>次の発表<\/dt>", "<dt>Next talk<\/dt>"],
+  ["未定", "not set"],
+  ["${nm(id)}「${esc(x.name)}」", "${nm(id)}: “${esc(x.name)}”"],
+  ["前回の目標<br>", "Previous goal<br>"],
+  ["達成の判定は学生だけが行います。", "Only students judge whether a goal was met."],
+  [">達成した<", ">Goal met<"],
+  [">次回に持ち越し<", ">Carry over<"],
+  ["${Object.keys(v).length}人が判定済み。過半数が「達成した」なら、株主に配当が出ます。", "Votes so far: ${Object.keys(v).length}. If more than half say “Goal met”, shareholders receive a dividend."],
+  ["今回が最初の発表なので、判定する目標はありません。", "This is the first talk, so there is no goal to judge."],
+  ["目標を宣言する", "Declare goal"],
+  ["次回の目標<br>", "Next goal<br>"],
+  ["今日の決算発表", "Today’s earnings reports"],
+  ["次の決算発表", "Next earnings reports"],
+  ["1日進めると、判定が締め切られて配当が出ます。", "Move forward one day to close the voting and pay dividends."],
+  ["labseminar は毎週月曜、定例会は毎週金曜です。labseminar の日になると、ここで目標の判定と宣言ができます。", "The lab seminar is every Monday and the weekly meeting is every Friday. On lab seminar days, goals are judged and declared here."],
+  ["発表の日まで進める", "Go to the next talk"],
+  ["join('、')", "join(', ')"],
+  ["これまでの決算", "Past earnings"],
+  ["`達成<br><small>1株${r.rate}pt<\/small>`", "`Met<br><small>${r.rate} pt per share<\/small>`"],
+  ["'次回に持ち越し'", "'Carried over'"],
+  ["まだ決算はありません。", "No earnings yet."],
+  ["採用。次のゼミで結果を報告", "Accepted. Results at the next seminar"],
+  ["今回は見送り'", "Declined this time'"],
+  ["ゼミで結果を報告済み", "Results reported at the seminar"],
+  ["'返事待ち'", "'Waiting for a reply'"],
+  ["まだ株を持っていません。「市場」で気になる研究の株を買うと、その研究に関わる権利が手に入ります。", "You hold no shares yet. Buy shares in research that interests you under “Market” to gain a say in it."],
+  ["持ち株と権利", "Shares & rights"],
+  ["<h2>持ち株<\/h2>", "<h2>Your shares<\/h2>"],
+  ["ここは自分にしか見えません。研究を選ぶと、使える権利が出ます。", "Only you can see this. Choose a topic to see the rights you can use."],
+  ["${z.team}、${kabu(h.n)}", "Team ${z.team}, ${kabu(h.n)}"],
+  ["売ると<br>", "Sells for<br>"],
+  ["Aegis と Share の両方の株を持っているので、<b>配当が1.5倍<\/b>になります。", "You hold shares in both Team Aegis and Team Share, so <b>your dividends are multiplied by 1.5<\/b>."],
+  ["もう一方のチームの株も持つと、配当が1.5倍になります。", "Hold shares in the other team too, and your dividends are multiplied by 1.5."],
+  ["「${esc(x.name)}」の株主の権利", "Shareholder rights: “${esc(x.name)}”"],
+  ["<h3>株主優待<\/h3>", "<h3>Shareholder perk<\/h3>"],
+  ["優待を申し込む", "Request the perk"],
+  ["申し込み済み。${nm(id)}の対応待ちです", "Requested. Waiting for ${nm(id)}"],
+  ["${fmt(S,pk.d)}の申し込みは対応済み", "Your request on ${fmt(S,pk.d)} is done"],
+  ["<h3>株主提案<\/h3>", "<h3>Shareholder proposal<\/h3>"],
+  ["「この条件でも試してみたら？」を1つ提案できます", "Suggest one thing to try: “How about this condition too?”"],
+  ["提案する<", "Send proposal<"],
+  ["${fmt(S,p.d)}「${esc(p.text)}」", "${fmt(S,p.d)}: “${esc(p.text)}”"],
+  ["発表資料の先行公開", "Early look at the slides"],
+  ["前回の目標：${esc(x.goal||'なし')}", "Previous goal: ${esc(x.goal||'none')}"],
+  ["今回の進み具合と、相談したい点を発表します。（見本の資料）", "This talk covers progress so far and points to discuss. (Sample slide)"],
+  ["研究者へのコメント", "Comment for the researcher"],
+  ["コメントを送る", "Send comment"],
+  ["発表の前日（${talk?day(talk.d-1):'未定'}）に見られます。", "Opens the day before the talk (${talk?day(talk.d-1):'not set'})."],
+  ["<h3>謝辞<\/h3>", "<h3>Acknowledgments<\/h3>"],
+  ["合宿の時点で一番多く株を持っていると、本人と研究者の両方が同意した場合に、論文の謝辞に名前が載ります。", "If you hold the most shares at the time of the retreat, your name goes in the paper’s acknowledgments, provided both you and the researcher agree."],
+  ["株主と、買った理由", "Shareholders and why they bought"],
+  ["株主が誰かは、研究者の自分だけが見られます。", "Only you, the researcher, can see who your shareholders are."],
+  ["<b>${esc(m.name)}さん<\/b>（${m.team}）<br>「${esc(m.hold[me.id].why)}」", "<b>${esc(m.name)}<\/b> (Team ${m.team})<br>“${esc(m.hold[me.id].why)}”"],
+  ["まだ株主はいません。", "No shareholders yet."],
+  ["資料へのコメント", "Comments on your slides"],
+  ["まだコメントはありません。", "No comments yet."],
+  ["届いた申請", "Requests received"],
+  ["届いた株主提案", "Shareholder proposals received"],
+  [">試してみる<", ">Try it<"],
+  [">今回は見送る<", ">Not this time<"],
+  ["まだ提案はありません。", "No proposals yet."],
+  ["優待の申し込み", "Perk requests"],
+  ["${nm(p.m)}「${esc(p.text)}」", "${nm(p.m)}: “${esc(p.text)}”"],
+  [">対応した<", ">Mark as done<"],
+  ["対応待ちの申し込みはありません。", "No requests waiting."],
+  ["自分の株主優待", "Your shareholder perk"],
+  ["優待を更新する<", "Update perk<"],
+  ["次の発表資料の要点", "Key points of your next slides"],
+  ["発表の前日から、株主だけが見られます。", "Only shareholders can see this, from the day before the talk."],
+  ["実験の途中結果と、比べ方の相談", "Interim results, and a question about how to compare them"],
+  [">保存する<", ">Save<"],
+  ["承認されました", "Approved"],
+  ["見送り（pt返却済み）", "Declined (pt returned)"],
+  ["取り下げ（pt返却済み）", "Withdrawn (pt returned)"],
+  ["期限切れ（pt返却済み）", "Expired (pt returned)"],
+  ["`${nm(q.m)}の${day(q.a)} と ${nm(q.to)}の${day(q.b)}`", "`${nm(q.m)} on ${day(q.a)} and ${nm(q.to)} on ${day(q.b)}`"],
+  ["`「${th(q.to)}」`", "`“${th(q.to)}”`"],
+  ["実際の貢献をもとに判断してください。", "Please decide based on actual contribution."],
+  [">承認する<", ">Approve<"],
+  [">見送る<", ">Decline<"],
+  ["返事待ちの申請はありません。", "No requests waiting for a reply."],
+  ["ptを使う", "Spend pt"],
+  ["`${find(S,w).name}さん　${day(b.d)}`", "`${find(S,w).name}, ${day(b.d)}`"],
+  ["`${find(S,i).name}さん「${find(S,i).theme.name}」`", "`${find(S,i).name}: ${find(S,i).theme.name}`"],
+  [">申請する<", ">Request<"],
+  ["'返事待ちです'", "'Waiting for a reply'"],
+  ["`あと${num(lack)}pt必要です`", "`You need ${num(lack)} pt more`"],
+  ["申請するとptが引かれます。見送りになったら、全額戻ります。", "Your pt is deducted when you send a request. If it is declined, you get it all back."],
+  ["総裁が承認します。", "The Governor approves this."],
+  ["ほしいもの", "What would you like?"],
+  ["相手の研究員が承認します。", "The other researcher approves this."],
+  ["自分の次の発表　<b>${day(own.d)}<\/b>", "Your next talk: <b>${day(own.d)}<\/b>"],
+  ["入れ替える相手", "Swap with"],
+  ["今は入れ替えられる発表がありません。", "There are no talks you can swap with now."],
+  ["研究者本人が、実際の貢献をもとに承認します。", "The researcher decides, based on actual contribution."],
+  ["共著に申請する研究", "Research to co-author"],
+  ["株を持つと、その研究を選べます。", "Buy shares in a topic to choose it here."],
+  ["先生が承認します。", "The professor approves this."],
+  ["申請の状況", "Your requests"],
+  [">取り下げる<", ">Withdraw<"],
+  ["まだ申請はありません。", "No requests yet."],
+  ["総裁室", "Governor’s office"],
+  ["ここは総裁だけが操作できます。", "Only the Governor can use this page."],
+  ["${esc(g.name)}（総裁）に切り替える", "Switch to ${esc(g.name)} (Governor)"],
+  ["金融政策", "Monetary policy"],
+  ["今月の配当をチーム単位で変えられます。月が替わると通常に戻ります。", "Change this month’s dividends for a whole team. They return to normal next month."],
+  ["Aegis の配当を2倍", "Double Team Aegis dividends"],
+  ["Share の配当を2倍", "Double Team Share dividends"],
+  ["'通常どおり'", "'Normal'"],
+  ["<h2 class=\"gap\">景気対策<\/h2>", "<h2 class=\"gap\">Stimulus<\/h2>"],
+  ["全員に同じptを配ります。月1回まで。", "Give everyone the same amount of pt, up to once a month."],
+  ["今月は実施済みです。", "Already done this month."],
+  ["ひと言", "Message"],
+  ["1人あたりのpt", "pt per person"],
+  [">全員に配る<", ">Give to everyone<"],
+  ["市場全体の様子", "The market as a whole"],
+  ["投資のうち <b>${(o.cross*100).toFixed(0)}%<\/b> が、もう一方のチームの研究に向いています。", "<b>${(o.cross*100).toFixed(0)}%<\/b> of all investment goes to research in the other team."],
+  ["<h3>${k}<\/h3>", "<h3>Team ${k}<\/h3>"],
+  ["誰がどの株を持っているかは、総裁にも表示されません。", "Who holds which shares is hidden even from the Governor."],
+  ["シーズン${S.season}の合宿", "Season ${S.season} retreat"],
+  ["合宿は${day(S.end)}、あと${left}日です。当日に、次の3つを行います。", "The retreat is on ${day(S.end)} (days left: ${left}). Three things happen that day."],
+  ["最も多くの研究を、長く追い続けた投資家を表彰する", "An award goes to the investor who followed the most research for the longest time"],
+  ["その年の大株主を決め、謝辞に載せてよいか確認する", "The year’s top shareholders are decided and asked about appearing in the acknowledgments"],
+  ["次のシーズンに向けて、株主優待を更新する", "Everyone updates their shareholder perk for the next season"],
+  ["合宿まで進める", "Go to the retreat"],
+  [">載せてよい<", ">Yes, include<"],
+  [">載せない<", ">No, leave out<"],
+  ["両方が同意しました。謝辞に載ります", "Both agreed. The name will be included"],
+  ["学生に切り替えると、自分に関係する大株主だけが表示されます。", "Switch to the student to see only the top shareholders that concern them."],
+  ["自分の研究の大株主は<b>${nm(top.id)}<\/b>です。謝辞に名前を載せますか？", "The top shareholder of your research is <b>${nm(top.id)}<\/b>. Include the name in your acknowledgments?"],
+  ["自分の研究には、まだ株主がいません。", "Your research has no shareholders yet."],
+  ["「${esc(t.theme.name)}」の大株主になりました。謝辞に自分の名前を載せてよいですか？", "You are the top shareholder of “${esc(t.theme.name)}”. May your name appear in the acknowledgments?"],
+  ["シーズン${S.season}　最も多くの研究を追い続けた投資家", "Season ${S.season}: the investor who followed the most research"],
+  ["esc(x.m.name)+'さん'", "esc(x.m.name)"],
+  ["該当者なし", "No one this season"],
+  ["${w[0].n}件の研究を応援し、持っていた日数は合計${num(w[0].days)}日でした。", "Topics supported: ${w[0].n}. Total days held: ${num(w[0].days)}."],
+  ["大株主と謝辞", "Top shareholders and acknowledgments"],
+  ["次のシーズンへ", "On to the next season"],
+  ["来年の株主優待", "Next year’s shareholder perk"],
+  ["株価、持ち株、ptは次のシーズンに引き継ぎます。", "Prices, shares and pt carry over to the next season."],
+  ["シーズン${S.season+1}を始める", "Start season ${S.season+1}"],
+  ["参加者と研究テーマ", "Members and research topics"],
+  ["入力すると、そのまま反映されます。チームは追加するときに決めます。", "Changes apply as you type. A member’s team is set when you add them."],
+  ["<th>名前<\/th><th>チーム<\/th>", "<th>Name<\/th><th>Team<\/th>"],
+  [">研究テーマ<\/th>", ">Research topic<\/th>"],
+  ["20,'名前'", "40,'Name'"],
+  ["50,'研究テーマ'", "100,'Research topic'"],
+  ["本当に削除する", "Really remove"],
+  ["'削除する'", "'Remove'"],
+  ["20,'総裁の名前'", "40,'Governor’s name'"],
+  ["<td>総裁<\/td>", "<td>Governor<\/td>"],
+  ["新しい人の名前", "New member’s name"],
+  ["aria-label=\"チーム\"", "aria-label=\"Team\""],
+  ["placeholder=\"研究テーマ\"", "placeholder=\"Research topic\""],
+  ["新しい人の研究テーマ", "New member’s research topic"],
+  [">追加する<", ">Add<"],
+  ["最初からやり直す", "Start over"],
+  ["今の参加者のまま、今日をシーズンの初日にして、株価とptを初期状態に戻せます。", "Keep the current members, make today the first day of the season, and reset prices and pt."],
+  ["本当に初期状態に戻す", "Really start over"],
+  ["この参加者で最初から始める", "Start over with these members"],
+  ["本当に見本に戻す", "Really restore the sample"],
+  ["見本データに戻す", "Restore the sample data"],
+  ["['市場',market]", "['Market',market]"],
+  ["['決算発表',seminar]", "['Earnings',seminar]"],
+  ["自分の研究'", "My research'"],
+  ["['合宿',campPage]", "['Retreat',campPage]"],
+  ["['登録',registry]", "['Members',registry]"],
+  ["`今売ると ${num(quoteSell(t,n))}pt 戻ります。株価は ${num(price(t))} から ${num(priceAt(Math.max(0,t.theme.v-n)))} になります。`", "`Selling now returns ${num(quoteSell(t,n))} pt. The price goes from ${num(price(t))} to ${num(priceAt(Math.max(0,t.theme.v-n)))}.`"],
+  ["`${kabu(quoteBuy(find(S,ui.sel),n))}もらえます`", "`You get ${kabu(quoteBuy(find(S,ui.sel),n))}`"],
+  ["<h1>研究室株式市場<\/h1>", "<h1>Lab Stock Market<\/h1>"],
+  ["${t.getUTCFullYear()}年${t.getUTCMonth()+1}月${t.getUTCDate()}日（${W[t.getUTCDay()]}）", "${W[t.getUTCDay()]}, ${fmt(S,S.day)}, ${t.getUTCFullYear()}"],
+  ["1日進める<", "Next day<"],
+  ["発表の前日へ", "Day before next talk"],
+  ["1か月進める", "Forward 1 month"],
+  ["1つ前に戻す<", "Undo<"],
+  ["'本当に戻す'", "'Really reset'"],
+  ["'最初の状態に戻す'", "'Reset'"],
+  ["表示する画面", "View as"],
+  ["'（総裁）'", "' (Governor)'"],
+  ["'（学生）'", "' (Student)'"],
+  ["手持ちのpt<b>${num(me.pt)}<\/b>", "Your pt<b>${num(me.pt)}<\/b>"],
+  ["持ち株を売ると<b>", "Value of your shares (pt)<b>"],
+  ["時間を進めるとき、${esc(students(S)[0].name)}さん以外は自動で動く（動きは見本用の作り物です）", "When time moves forward, everyone except ${esc(students(S)[0].name)} acts automatically (their actions are made up for this demo)"],
+  ["もう一度押すと実行します。'", "Press again to confirm.'"],
+  ["合宿の日になりました。シーズンの締めくくりです。", "It is the day of the retreat, the end of the season."],
+  ["`${n}日進めました。今日は labseminar です。「決算発表」で目標を判定できます。`", "`Moved forward ${n} day${n===1?'':'s'}. Today is the lab seminar. Judge the goals under “Earnings”.`"],
+  ["`${n}日進めました。明日の発表資料を、株主が見られます。`", "`Moved forward ${n} day${n===1?'':'s'}. Shareholders can now see the slides for tomorrow’s talks.`"],
+  ["`${n}日進めました。${dow(S)===MEET?'今日は定例会です。':''}`", "`Moved forward ${n} day${n===1?'':'s'}.${dow(S)===MEET?' Today is the weekly meeting.':''}`"],
+  ["1つ前の状態に戻しました。", "Undone."],
+  ["`${kabu(n)}買いました。理由は${find(S,ui.sel).name}さんに届きます。`", "`You bought ${kabu(n)}. ${find(S,ui.sel).name} will see your reason.`"],
+  ["`${kabu(n)}売りました。${num(sell(S,ui.me,ui.sel,n))}ptが戻りました。`", "`You sold ${kabu(n)} and got back ${num(sell(S,ui.me,ui.sel,n))} pt.`"],
+  ["「達成した」と判定しました。", "You voted “Goal met”."],
+  ["「次回に持ち越し」と判定しました。", "You voted “Carry over”."],
+  ["次回までの目標を宣言しました。", "Your goal for next time is declared."],
+  ["優待を申し込みました。", "Perk requested."],
+  ["提案を送りました。", "Proposal sent."],
+  ["コメントを送りました。", "Comment sent."],
+  ["提案を採用しました。次のゼミで結果を報告します。", "Proposal accepted. You will report the results at the next seminar."],
+  ["提案を見送りました。", "Proposal declined."],
+  ["優待を対応済みにしました。", "Perk marked as done."],
+  ["優待の内容を書いてください", "Describe the perk first"],
+  ["優待を更新しました。", "Perk updated."],
+  ["保存しました。", "Saved."],
+  ["`申請しました。${x.to?find(S,x.to).name+'さん':'総裁'}の返事を待ちます。`", "`Request sent. Waiting for ${x.to?find(S,x.to).name:'the Governor'} to reply.`"],
+  ["申請を承認しました。", "Request approved."],
+  ["申請を終了し、ptを全額戻しました。", "Request closed. All pt was returned."],
+  ["政策を発表しました。", "Policy announced."],
+  ["全員にptを配りました。", "Everyone received pt."],
+  ["`「載せてよい」と答えました。${S.auto?'見本では、相手も同意したことにします。':''}`", "`You answered “Yes, include”.${S.auto?' In this demo, the other person is assumed to agree too.':''}`"],
+  ["「載せない」と答えました。", "You answered “No, leave out”."],
+  ["`シーズン${S.season}が始まりました。`", "`Season ${S.season} has started.`"],
+  ["名前を入力してください", "Enter a name"],
+  ["研究テーマを入力してください", "Enter a research topic"],
+  ["`${n}さんを追加しました。`", "`${n} was added.`"],
+  ["削除しました。この研究に入っていたptは、株主に返しました。", "Removed. The pt invested in this research went back to its shareholders."],
+  ["初期状態に戻しました。", "Started over."],
+  ["株価、持ち株、ptなどを最初の状態に戻します。登録した人、研究テーマ、優待は残ります。もう一度押すと実行します。", "This resets prices, shares, pt and so on. Members, research topics and perks stay. Press again to confirm."],
+  ["最初の状態に戻しました。「1つ前に戻す」で取り消せます。", "Reset. Press “Undo” to go back."],
+  ["見本データに戻しました。", "Sample data restored."],
+  ["${fmt(S,q.d)}　${num(q.p)}pt", "${fmt(S,q.d)}: ${num(q.p)} pt"]
+];
+const LANGKEY='kenkyu-kabu-lang';
+let LANG='ja',BOOT=null;
+function toEnglish(src){
+  src=src.replace(/\/\*[\s\S]*?\*\//g,'').replace(/ \/\/ [^\n'"`]*$/gm,'').replace(/maxlength="(\d+)"/g,(m,n)=>`maxlength="${n*2}"`);
+  for(const [a,b] of [...CODE,...DATA].sort((x,y)=>y[0].length-x[0].length))src=src.split(a).join(b);
+  return src.replaceAll(')}pt',')} pt');
+}
+/* 保存したデータを、今の言語に合わせる。自分で入力した文章は、そのまま残る */
+function toLang(x,to=LANG){
+  const s=x?.S,from=s?.lang||'ja';if(!s||from===to)return x;
+  const i=from==='ja'?0:1,o=1-i,M=new Map(DATA.map(r=>[r[i],r[o]])),tr=t=>M.get(t)??t;
+  const rules=NEWS.map(r=>{const names=[];return{re:new RegExp('^'+r[i].replace(/[.*+?^$()|[\]\\]/g,'\\$&').replace(/\{(\w)\}/g,(m,k)=>{names.push(k);return '(.+?)'})+'$'),names,out:r[o]}});
+  const trNews=t=>{for(const r of rules){const m=t.match(r.re);if(m)return r.out.replace(/\{(\w)\}/g,(z,k)=>tr(m[1+r.names.indexOf(k)]))}return t};
+  for(const m of s.members){m.name=tr(m.name);if(m.theme)for(const k of ['name','perk','goal','next','memo'])m.theme[k]=tr(m.theme[k]);for(const h of Object.values(m.hold||{}))h.why=tr(h.why)}
+  for(const a of [s.props,s.perks,s.comments])for(const q of a)q.text=tr(q.text);
+  for(const r of s.results)r.goal=tr(r.goal);
+  for(const q of s.reqs||[])if(q.what)q.what=tr(q.what);
+  for(const n of s.news)n.t=trNews(n.t);
+  s.lang=to;return x;
+}
+function setLang(to,state){
+  LANG=to;BOOT=state;try{localStorage.setItem(LANGKEY,to)}catch{}
+  document.documentElement.lang=to;document.title=to==='en'?'Lab Stock Market':'研究室株式市場';
+  const old=document.getElementById('app');old.replaceWith(old.cloneNode(false));
+  const src=document.getElementById('core').textContent+'\n'+document.getElementById('ui').textContent;
+  new Function(to==='en'?toEnglish(src):src)();BOOT=null;
+}
+</script>
 <script id="core">
 /* ===== 市場のルール（画面から独立） ===== */
 const R={start:10000,daily:1000,dailyCap:3000,base:1000,slope:20,own:5,div:100,both:1.5,team:2,
@@ -347,7 +750,7 @@ function resetSessions(s){
   s.sessions=[];s.turn=0;fillSessions(s)}
 </script>
 
-<script>
+<script id="ui">
 /* ===== 画面 ===== */
 const KEY='kenkyu-kabu-v2',app=document.getElementById('app');
 const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -369,13 +772,11 @@ function sample(cfg=SAMPLE){
 const people=()=>({gov:S.members.find(m=>m.gov).name,people:students(S).map(m=>[m.name,m.team,m.theme.name,m.theme.perk])});
 let S,ui,undo=null;
 function fresh(s){S=s;const a=students(S);ui={me:a[0].id,sel:a[1].id,tab:'market',msg:null,err:false,confirm:null}}
-try{const x=JSON.parse(localStorage.getItem(KEY));if(x?.S?.v===2){S=x.S;S.reqs??=[];S.news=S.news.filter(n=>!n.t.startsWith('本棚に'));ui={...x.ui,msg:null,confirm:null}}}catch{}
+try{const x=toLang(BOOT||JSON.parse(localStorage.getItem(KEY)));if(x?.S?.v===2){S=x.S;S.reqs??=[];ui={...x.ui,msg:null,confirm:null};if(x.undo)undo=JSON.stringify(toLang({S:JSON.parse(x.undo)}).S)}}catch{}
 if(ui?.tab==='book')ui.tab='spend';
-/* 見本の人を入れ替える前に保存した、手を加えていないデータは、新しい見本に替える */
-const OLD={gov:SAMPLE.gov,people:[['青木','Aegis','離散制御器合成の計算空間削減','MTSA の個別講習（30分）'],['石田','Aegis','ドローン群の安全な経路計画','ドローンの操縦体験'],...SAMPLE.people.slice(2)]};
-if(!S||JSON.stringify(people())===JSON.stringify(OLD))fresh(sample());
+if(!S)fresh(sample());
 else if(S.sessions.some(x=>dow(S,x.d)!==SEM)){S.judge={};resetSessions(S)} // 曜日を変える前に保存したデータ
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({S,ui}))}catch{}};
+const save=()=>{S.lang=LANG;try{localStorage.setItem(KEY,JSON.stringify({S,ui}))}catch{}};
 const say=(t,err=false)=>{ui.msg=t;ui.err=err};
 const W='日月火水木金土',day=d=>`${fmt(S,d)}（${W[dow(S,d)]}）`,nm=id=>esc(find(S,id)?.name||'')+'さん',th=id=>esc(find(S,id).theme.name);
 const kabu=n=>n<.05?'0.1株未満':(Math.round(n*10)/10).toLocaleString('ja-JP',{minimumFractionDigits:1})+'株';
@@ -493,7 +894,7 @@ function render(){
   const f=document.activeElement?.id,me=find(S,ui.me),t=dateOf(S),end=camp(S)?' disabled':'';
   const keep=ui.err?[...app.querySelectorAll('input[id]:not([type=checkbox]),select')].map(x=>[x.id,x.value]):[];
   const val=me.gov?0:Object.entries(me.hold).reduce((a,[i,h])=>a+quoteSell(find(S,i),h.n),0);
-  app.innerHTML=`<header><h1>研究室株式市場</h1><div class="clock"><strong>${t.getUTCFullYear()}年${t.getUTCMonth()+1}月${t.getUTCDate()}日（${W[t.getUTCDay()]}）</strong>
+  app.innerHTML=`<header><div class="top"><h1>研究室株式市場</h1><div class="lang" role="group" aria-label="Language">${[['ja','日本語'],['en','English']].map(([v,n])=>`<button id="lang-${v}" lang="${v}" data-a="lang" data-v="${v}" aria-pressed="${LANG===v}">${n}</button>`).join('')}</div></div><div class="clock"><strong>${t.getUTCFullYear()}年${t.getUTCMonth()+1}月${t.getUTCDate()}日（${W[t.getUTCDay()]}）</strong>
   <button class="main" id="b-1" data-a="go" data-v="1"${end}>1日進める</button><button id="b-p" data-a="go" data-v="eve"${end}>発表の前日へ</button><button id="b-m" data-a="go" data-v="30"${end}>1か月進める</button><button id="b-c" data-a="go" data-v="camp"${end}>合宿まで進める</button><button class="text" id="b-undo" data-a="undo"${undo?'':' disabled'}>1つ前に戻す</button><button id="b-reset" data-a="reset">${ui.confirm==='reset'?'本当に戻す':'最初の状態に戻す'}</button></div></header>
   <div class="board"><div class="people"><span>表示する画面</span>${[students(S)[0],S.members.find(m=>m.gov)].map(m=>`<button class="magnet" id="p-${m.id}" data-a="me" data-v="${m.id}" aria-pressed="${m.id===me.id}">${esc(m.name)}${m.gov?'（総裁）':'（学生）'}</button>`).join('')}</div>
   ${me.gov?'':`<div class="purse"><span>手持ちのpt<b>${num(me.pt)}</b></span><span>持ち株を売ると<b>${num(val)}</b></span></div>`}
@@ -509,6 +910,7 @@ const ask=k=>{if(ui.confirm===k){ui.confirm=null;return true}ui.confirm=k;say('�
 function steps(v){if(v==='camp')return S.end-S.day;if(v!=='eve'&&v!=='talk')return Math.min(Number(v),S.end-S.day);
   const off=v==='eve'?1:0,x=S.sessions.find(x=>x.d-off>S.day);return Math.min((x?x.d-off:S.day+1)-S.day,S.end-S.day)}
 const ACT={
+  lang(v){if(v===LANG)return;const x={S,ui,undo};setTimeout(()=>{setLang(v,x);document.getElementById('lang-'+v).focus()})},
   me(v){ui.me=v},tab(v){ui.tab=v},sel(v){ui.sel=v},
   go(v){const n=steps(v);undo=JSON.stringify(S);for(let i=0;i<n;i++)closeDay(S,ui.me);
     if(camp(S)){ui.tab='camp';say('合宿の日になりました。シーズンの締めくくりです。')}else if(today(S).length)say(`${n}日進めました。今日は labseminar です。「決算発表」で目標を判定できます。`);else if(v==='eve')say(`${n}日進めました。明日の発表資料を、株主が見られます。`);else say(`${n}日進めました。${dow(S)===MEET?'今日は定例会です。':''}`)},
@@ -536,7 +938,7 @@ const ACT={
 };
 app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,k=b.dataset.v;
   ui.msg=null;ui.err=false;if(ui.confirm&&ui.confirm!==k&&ui.confirm!==a)ui.confirm=null;
-  if(!['go','undo','me','tab','sel','reset'].includes(a))undo=null;
+  if(!['go','undo','me','tab','sel','reset','lang'].includes(a))undo=null;
   const snap=JSON.stringify(S);try{ACT[a](k)}catch(x){S=JSON.parse(snap);say(x.message,true)}render()});
 app.addEventListener('input',e=>{if(['bpt','sn'].includes(e.target.id))quote()});
 app.addEventListener('click',e=>{const b=e.target.closest('[data-fill]');if(b){$('sn').value=b.dataset.fill;quote()}});
@@ -549,6 +951,10 @@ function hover(e){const c=e.target.closest?.('#chart');if(!c){const t=$('tip');i
   const t=$('tip');t.hidden=false;t.textContent=`${fmt(S,q.d)}　${num(q.p)}pt`;t.style.left=Math.max(14,Math.min(86,px/C.w*100))+'%'}
 app.addEventListener('pointermove',hover);app.addEventListener('pointerdown',hover);
 render();
+</script>
+<script>
+/* 前回 English を選んでいたら、英語で開く */
+try{if(localStorage.getItem(LANGKEY)==='en')setLang('en',null)}catch{}
 </script>
 </body>
 </html>
